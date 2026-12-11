@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.11.16-15';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.12-1';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -1318,10 +1318,25 @@ function pjOpenFloors(){
     buttons: [
       { label: '⬇ Xuất Excel gửi khách', act: function(){ flExport(work); } },
       { label: 'Hủy', act: closeDlg },
-      { label: 'Dùng tổng diện tích này', cls: 'primary', act: function(){
-          PD.floors = work.filter(function(f){ return num(f.area) > 0 || f.name; });
-          document.getElementById('pj_area').value = dienTichVn(pjFloorTotal());
-          closeDlg(); pjRecalc();
+      { label: '💾 Lưu & dùng tổng diện tích', cls: 'primary', act: function(){
+          var list = work.filter(function(f){ return num(f.area) > 0 || String(f.name || '').trim(); });
+          var apply = function(){
+            PD.floors = list;
+            var ar = document.getElementById('pj_area');
+            if (ar) ar.value = dienTichVn(pjFloorTotal());
+            closeDlg(); pjRecalc();
+          };
+          // Công trình mới (chưa có mã) thì lưu cùng nút "Lưu" của cửa sổ ngoài như cũ
+          if (!PD.id) { apply(); return toast('Bấm "Lưu" công trình để ghi bảng tầng.', 'ok'); }
+          call('apiSaveFloors', [PD.id, list]).then(function(){
+            apply();
+            DB.floors = DB.floors.filter(function(f){ return String(f.project_id) !== String(PD.id); })
+              .concat(list.map(function(f, i){ return Object.assign({}, f, { project_id: PD.id, ord: i + 1 }); }));
+            var pr = DB.projects.filter(function(x){ return String(x.id) === String(PD.id); })[0];
+            if (pr) pr.area = pjFloorTotal();
+            toast('Đã lưu bảng tầng (' + list.length + ' tầng — ' + dienTichVn(pjFloorTotal()) + ' m²).', 'ok');
+            renderAll();
+          }).catch(fail);
         } },
     ],
   });
