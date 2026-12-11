@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.12-1';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.12-2';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -301,6 +301,10 @@ function boot(fresh){
     if (act) document.getElementById('tbTitle').textContent = act.textContent;
   }).catch(function(e){
     document.getElementById('splash').classList.add('off');
+    // Không để trang trắng: quay về màn đăng nhập kèm lời báo lỗi máy chủ
+    if (!document.getElementById('app').classList.contains('ready'))
+      showLogin('Không tải được dữ liệu: ' + (e && e.message ? e.message : e)
+        + ' — nếu vừa cập nhật máy chủ, kiểm tra đã dán đủ Code.gs + CongViec.gs và triển khai Phiên bản mới.');
     fail(e);
   });
 }
