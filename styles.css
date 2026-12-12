@@ -953,3 +953,5 @@ table.dqlist .s-m{display:none}
 .diff-neg{color:#C2303B}
 #tblPayroll td.xfer,#tblPayroll td.ins{min-width:148px}
 #tblPayroll .xferin{width:132px;min-width:132px}
+#tblPayroll td.cost{background:#FFF1F1;color:#A3202B;white-space:nowrap}
+#tblPayroll thead th.cost{background:linear-gradient(180deg,#E5484D,#C2303B)}
