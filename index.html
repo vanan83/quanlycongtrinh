@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>Quản lý công trình</title>
-<meta name="description" content="Quản lý công trình: danh sách theo thư mục Google Drive, diện tích, phát sinh, đơn giá, công nợ.">
+<title>PVA Design Office</title>
+<meta name="application-name" content="PVA Design Office">
+<meta name="apple-mobile-web-app-title" content="Design Office">
+<meta name="description" content="PVA Design Office — quản lý văn phòng thiết kế: danh sách theo thư mục Google Drive, diện tích, phát sinh, đơn giá, công nợ.">
 <meta name="theme-color" content="#0B5CAD">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -24,7 +26,7 @@
 <div id="login">
   <form class="box" onsubmit="return doLogin(event)">
     <div class="logo">PVA</div>
-    <h2>Quản lý công trình</h2>
+    <h2>PVA Design Office</h2>
     <p>Đăng nhập để tiếp tục</p>
     <label class="fld"><span>Tên đăng nhập</span>
       <input type="text" id="lg_user" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Tên đăng nhập hoặc số điện thoại" autofocus></label>
@@ -44,14 +46,14 @@
   <!-- Thanh trên cùng cho điện thoại / màn hình hẹp: nút ☰ mở menu -->
   <header id="topbar">
     <button class="tb-menu" type="button" onclick="toggleSide(true)" aria-label="Mở menu">☰</button>
-    <div class="tb-title" id="tbTitle">Công Trình</div>
+    <div class="tb-title" id="tbTitle">Design Office</div>
     <div class="tb-who" id="tbWho"></div>
   </header>
   <div id="sideMask" onclick="toggleSide(false)"></div>
   <nav id="sidebar">
     <div class="brand">
       <div class="logo">PVA</div>
-      <div class="txt"><b>Công Trình</b><span id="verLabel"></span></div>
+      <div class="txt"><b>Design Office</b><span id="verLabel"></span></div>
       <button class="side-x" type="button" onclick="toggleSide(false)" aria-label="Đóng menu">✕</button>
     </div>
     <button class="navbtn active admin-only" data-page="dashboard"><i class="ic">📊</i><span class="lb">Tổng quan</span></button>

@@ -1,7 +1,7 @@
 {
-  "name": "Quản lý công trình",
-  "short_name": "Công trình",
-  "description": "Danh sách công trình theo thư mục Google Drive: diện tích, phát sinh, đơn giá, công nợ.",
+  "name": "PVA Design Office",
+  "short_name": "Design Office",
+  "description": "Quản lý văn phòng thiết kế: danh sách công trình theo thư mục Google Drive: diện tích, phát sinh, đơn giá, công nợ.",
   "lang": "vi",
   "start_url": "./",
   "scope": "./",

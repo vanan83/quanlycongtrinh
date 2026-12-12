@@ -1,5 +1,5 @@
 /* =========================================================================
-   Quản lý công trình — giao diện (GitHub Pages), máy chủ là Apps Script (js/config.js).
+   PVA Design Office (Quản lý công trình) — giao diện (GitHub Pages), máy chủ là Apps Script (js/config.js).
    Toàn bộ dữ liệu nạp một lần qua apiLoad(); mọi thống kê tính tại đây cho
    nhanh, chỉ khi thêm/sửa/xóa mới gọi ngược lên server.
    Công thức và cách tính giữ nguyên như bản desktop Python.
@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.12-2';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.12-3';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -364,7 +364,7 @@ function go(page){
   });
   document.getElementById('main').scrollTop = 0;
   var act = document.querySelector('.navbtn.active .lb');
-  document.getElementById('tbTitle').textContent = act ? act.textContent : 'Công Trình';
+  document.getElementById('tbTitle').textContent = act ? act.textContent : 'Design Office';
   toggleSide(false);
 }
 
@@ -3048,7 +3048,7 @@ function copyText(text, okMsg){
 
 /** Tin nhắn gửi nhân viên qua Zalo (giống Luyện Toán THCS). */
 function loginMessage(u){
-  return 'Quản lý công trình\n'
+  return 'PVA Design Office\n'
     + 'Link: ' + appLink() + '\n'
     + 'Tên đăng nhập: ' + u.username + '\n'
     + 'Mật khẩu: ' + u.username + ' (nếu chưa đổi)';
@@ -3169,7 +3169,7 @@ function showCreated(id, defPw){
   var u = (DB.users || []).filter(function(x){ return String(x.id) === String(id); })[0];
   if (!u) return toast('Đã thêm tài khoản.', 'ok');
   var msg = defPw ? loginMessage(u)
-    : 'Quản lý công trình\nLink: ' + appLink() + '\nTên đăng nhập: ' + u.username + '\nMật khẩu: (mật khẩu bạn vừa đặt)';
+    : 'PVA Design Office\nLink: ' + appLink() + '\nTên đăng nhập: ' + u.username + '\nMật khẩu: (mật khẩu bạn vừa đặt)';
   openDlg({
     title: 'Đã thêm tài khoản ' + esc(u.username),
     body: '<p style="margin-top:0">Gửi tin nhắn này cho <b>' + esc(u.display_name) + '</b> qua Zalo:</p>'
