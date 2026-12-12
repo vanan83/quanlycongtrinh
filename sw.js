@@ -1,8 +1,8 @@
 // sw.js — cho app mở ngay (lấy từ bộ nhớ đệm) rồi hỏi máy chủ bản mới ở nền.
 // Khi CACHE đổi tên (bản mới), service worker mới cài lại toàn bộ file, trang tự tải lại một lần.
-const CACHE = 'qlct-2026.12.12-14';   // đặt trùng VERSION trong js/app.js
+const CACHE = 'qlct-2026.12.12-15';   // đặt trùng VERSION trong js/app.js
 const SHELL = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'icon.svg', 'icon-192.png',
-  'js/app.js', 'js/config.js', 'js/hopdong.js'];
+  'js/app.js', 'js/config.js', 'js/hopdong.js', 'js/ngayvn.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))
