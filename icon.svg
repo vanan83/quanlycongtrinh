@@ -1,13 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0B5CAD"/>
-  <rect x="120" y="150" width="150" height="250" rx="10" fill="#fff"/>
-  <rect x="290" y="230" width="104" height="170" rx="10" fill="#9CC9F5"/>
-  <g fill="#0B5CAD">
-    <rect x="148" y="185" width="34" height="34" rx="4"/><rect x="208" y="185" width="34" height="34" rx="4"/>
-    <rect x="148" y="245" width="34" height="34" rx="4"/><rect x="208" y="245" width="34" height="34" rx="4"/>
-    <rect x="148" y="305" width="34" height="34" rx="4"/><rect x="208" y="305" width="34" height="34" rx="4"/>
-    <rect x="316" y="262" width="52" height="26" rx="4"/><rect x="316" y="310" width="52" height="26" rx="4"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFB33F"/><stop offset="1" stop-color="#E5600F"/>
+    </linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#7A2E00" flood-opacity=".35"/>
+    </filter>
+  </defs>
+  <rect x="10" y="10" width="492" height="492" rx="108" fill="url(#bg)"/>
+  <g filter="url(#sh)">
+    <rect x="300" y="222" width="100" height="176" rx="12" fill="#FFE3C2"/>
+    <rect x="112" y="128" width="176" height="270" rx="12" fill="#fff"/>
+    <rect x="92" y="390" width="328" height="20" rx="10" fill="#fff"/>
   </g>
-  <rect x="96" y="398" width="320" height="16" rx="8" fill="#fff"/>
-  <path d="M120 150 L195 100 L270 150 Z" fill="#FFC53D"/>
+  <g fill="#F08A24">
+    <rect x="140" y="162" width="44" height="40" rx="6"/><rect x="216" y="162" width="44" height="40" rx="6"/>
+    <rect x="140" y="226" width="44" height="40" rx="6"/><rect x="216" y="226" width="44" height="40" rx="6"/>
+    <rect x="140" y="290" width="44" height="40" rx="6"/><rect x="216" y="290" width="44" height="40" rx="6"/>
+    <rect x="178" y="344" width="44" height="54" rx="6"/>
+    <rect x="322" y="252" width="56" height="26" rx="6"/><rect x="322" y="300" width="56" height="26" rx="6"/>
+  </g>
+  <circle cx="386" cy="386" r="96" fill="#1767D8" stroke="#fff" stroke-width="16"/>
+  <path fill="#fff" fill-rule="evenodd" d="M334 438 L334 330 L442 438 Z M356 416 L356 383 L389 416 Z"/>
+  <g stroke="#1767D8" stroke-width="7" stroke-linecap="round">
+    <line x1="334" y1="352" x2="348" y2="352"/><line x1="334" y1="374" x2="344" y2="374"/>
+    <line x1="334" y1="396" x2="348" y2="396"/>
+  </g>
 </svg>
