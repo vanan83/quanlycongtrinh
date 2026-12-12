@@ -770,6 +770,8 @@ details.hs-sect[open] > summary h4::after{content:' ▾'}
 .warnbar:hover{background:#FFE7E8}
 .warnbar-act{float:right;font-weight:700;color:#C2303B;white-space:nowrap}
 .warnbar.hidden{display:none}
+.warnbar.soon{background:#FFF7E6;border-color:#F3D08A}
+.warnbar.soon .warnbar-act{color:#8A5A00}
 @media (max-width:600px){ .warnbar-act{float:none;display:block} }
 
 /* Thanh toán theo file công nợ đã xuất */

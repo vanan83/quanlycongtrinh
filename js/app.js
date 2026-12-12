@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.12-5';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.12-6';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -645,6 +645,21 @@ function renderDashboard(){
 
   // Công trình còn nợ (có phát sinh chưa thu lên đầu)
   var owe = debtRows();
+  // Hạn giao bản vẽ: trễ trước (trễ lâu nhất lên đầu), rồi sắp đến hạn
+  var dues = DB.projects.map(function(p){ return { p: p, d: deliverInfo(p) }; })
+    .filter(function(x){ return x.d && (x.d.late || x.d.soon) && x.p.folder_state !== 'missing'; })
+    .sort(function(a, b){ return a.d.days - b.d.days; });
+  var dl = document.getElementById('dueList');
+  var dw = document.getElementById('duePanelWrap');
+  if (dw) dw.classList.toggle('hidden', !dues.length);
+  if (dl) dl.innerHTML = dues.length ? dues.slice(0, 12).map(function(x){
+      return '<li class="' + (x.d.late ? 'lv2' : 'lv1') + '" onclick="workDlg(' + x.p.id + ')">'
+        + '<b>' + esc(x.p.name) + '</b>' + (partnerName(x.p.partner_id) ? ' · ' + esc(partnerName(x.p.partner_id)) : '')
+        + ' — hạn ' + vn(x.p.deliver_date) + ' ' + deliverChip(x.p) + ' <span class="hint">' + esc(statusOf(x.p.status)) + '</span></li>';
+    }).join('') + (dues.length > 12 ? '<li class="more" onclick="openWorkTab(WK_ALL);document.getElementById(\'wkFilter\').value=\'late\';renderWork()">Xem tất cả '
+      + dues.length + ' công trình ›</li>' : '')
+    : '<li style="color:#6B7A8D;padding:6px">Không có công trình nào trễ hoặc sắp đến hạn giao. 👍</li>';
+
   document.getElementById('alertList').innerHTML = owe.length ? owe.slice(0, 12).map(function(r){
     return '<li class="' + (r.ps > 0 ? 'ps' : 'lv1') + '" onclick="openProject(' + r.id + ')">'
       + '<b>' + esc(r.name) + '</b>' + (r.partner ? ' · ' + esc(r.partner) : '')
@@ -1083,7 +1098,8 @@ function projectDlg(p){
       + '<div class="grid2">'
       + '<label class="fld"><span>Ngày nhận (đối tác gửi)</span>'
       + '<input type="date" id="pj_create" value="' + (p.create_date || '') + '"></label>'
-      + '<div></div></div>'
+      + '<label class="fld"><span>⏰ Hạn giao bản vẽ</span>'
+      + '<input type="date" id="pj_deliver" value="' + esc(p.deliver_date || '') + '"></label></div>'
       + (isNew ? '<p class="folderprev" id="pj_folderPrev"></p>'
           : (!p.drive_id && /thi[eế]t k[eế]|th[aẩ]m tra/i.test(catName(p.category || '') + ' ' + (p.category || ''))
              ? '<p class="folderprev">Công trình này chưa có thư mục trên Drive. '
@@ -1425,6 +1441,7 @@ function pjSave(){
     name: document.getElementById('pj_name').value.trim(),
     partner_id: document.getElementById('pj_partner').value || null,
     create_date: document.getElementById('pj_create').value,
+    deliver_date: document.getElementById('pj_deliver').value,
     area: v.area, unit_price: v.unit_price, factor: v.factor,
     permit_fee: v.permit_fee, arising_fee: v.arising_fee, fixed_fee: v.fixed_fee,
     note: document.getElementById('pj_note').value,
@@ -1770,6 +1787,7 @@ function renderWork(){
     if (flt === 'notdone' && isDoneStatus(r.status)) return false;   // còn đang làm / mới nhận…
     if (flt === 'noarea' && num(r.area) > 0) return false;
     if (flt === 'donenoarea' && !doneNoArea(r)) return false;
+    if (flt === 'late'){ var di = deliverInfo(r); if (!di || !(di.late || di.soon)) return false; }
     if (flt === 'pending' && !r._pending) return false;
     if (flt === 'nopartner' && r.partner_id) return false;
     if (flt === 'missing' && r.folder_state !== 'missing') return false;
@@ -1783,6 +1801,25 @@ function renderWork(){
   var miss = workRows().filter(function(r){
     return doneNoArea(r) && (all || (r.category || WK_NONE) === WK_CAT) && r.folder_state !== 'missing';
   });
+  // Cảnh báo hạn giao bản vẽ: trễ (đỏ) / còn ≤ 3 ngày (vàng)
+  var lateL = [], soonL = [];
+  workRows().forEach(function(r){
+    if (!(all || (r.category || WK_NONE) === WK_CAT) || r.folder_state === 'missing') return;
+    var di = deliverInfo(r);
+    if (di && di.late) lateL.push(r); else if (di && di.soon) soonL.push(r);
+  });
+  var lb = document.getElementById('wkLate');
+  if (lb){
+    var lst = lateL.concat(soonL);
+    lb.classList.toggle('hidden', !lst.length);
+    lb.classList.toggle('soon', !lateL.length);
+    lb.innerHTML = lst.length ? '⏰ <b>' + (lateL.length ? lateL.length + ' công trình trễ hạn giao bản vẽ' : '')
+      + (lateL.length && soonL.length ? ', ' : '') + (soonL.length ? soonL.length + ' công trình sắp đến hạn' : '') + '</b> — '
+      + lst.slice(0, 4).map(function(r){ return esc(r.name) + ' (' + deliverInfo(r).txt.toLowerCase() + ')'; }).join(', ')
+      + (lst.length > 4 ? '…' : '')
+      + ' <span class="warnbar-act">' + (flt === 'late' ? 'Đang lọc ✓' : 'Bấm để lọc ›') + '</span>' : '';
+  }
+
   var wb = document.getElementById('wkWarn');
   wb.classList.toggle('hidden', !miss.length);
   wb.innerHTML = miss.length ? '⚠️ <b>' + miss.length + ' công trình đã xong nhưng chưa nhập diện tích</b> — '
@@ -1850,16 +1887,43 @@ function wkShowDoneNoArea(){
   renderWork();
 }
 
+/* ---------- Hạn giao bản vẽ (deliver_date): quản trị đặt, nhân viên xem */
+var DUE_SOON = 3;   // còn ≤ 3 ngày thì báo vàng
+/** null nếu chưa đặt hạn; còn lại {days, late, soon, cls, txt}. Đã xong thì không cảnh báo. */
+function deliverInfo(r){
+  if (!r.deliver_date) return null;
+  var since = daysSince(r.deliver_date);
+  if (since === null) return null;
+  var left = -since, done = isDoneStatus(r.status);
+  var dm = vn(r.deliver_date).slice(0, 5);
+  if (done) return { days: left, late: false, soon: false, cls: 'gray', txt: 'Hạn ' + dm };
+  if (left < 0) return { days: left, late: true, soon: false, cls: 'red', txt: 'Trễ ' + (-left) + ' ngày' };
+  if (left <= DUE_SOON) return { days: left, late: false, soon: true, cls: 'amber',
+    txt: left === 0 ? 'Hạn hôm nay' : 'Còn ' + left + ' ngày' };
+  return { days: left, late: false, soon: false, cls: 'blue', txt: 'Hạn ' + dm };
+}
+function deliverChip(r){
+  var d = deliverInfo(r);
+  return d ? '<span class="chip days ' + d.cls + '" title="Hạn giao bản vẽ: ' + vn(r.deliver_date) + '">⏰ ' + d.txt + '</span>' : '';
+}
+function wkShowLate(){
+  var f = document.getElementById('wkFilter');
+  f.value = f.value === 'late' ? '' : 'late';
+  renderWork();
+}
+
 function isDoneStatus(st){ return /ho[àa]n th[àa]nh|đ[ãa] g[ửu]i|xong|^ok$/i.test(String(st || '')); }
 function recvCell(r){
   var d = daysSince(r.create_date);
-  if (d === null) return '<span class="hint">—</span>';
+  if (d === null) return deliverChip(r) || '<span class="hint">—</span>';
   var done = isDoneStatus(r.status);
   var cls = done ? 'gray' : d <= 3 ? 'green' : d <= 7 ? 'amber' : 'red';
   // đã xong / đã gửi bản vẽ: không đếm ngày nữa, ghi rõ "✓ Xong" để khỏi lẫn với nhãn đang chờ
   var txt = done ? '✓ Xong' : d <= 0 ? 'Hôm nay' : d + ' ngày';
+  var dc = deliverChip(r);
   return '<span class="chip days ' + cls + '" title="Đối tác gửi ngày ' + vn(r.create_date) + '">' + txt + '</span>'
-    + '<br><span class="hint" style="font-size:11px">' + vn(r.create_date) + '</span>';
+    + '<br>' + (dc ? '<span style="display:inline-block;margin-top:3px">' + dc + '</span>'
+                   : '<span class="hint" style="font-size:11px">' + vn(r.create_date) + '</span>');
 }
 
 function editWork(){
@@ -1907,6 +1971,10 @@ function workDlg(id){
       + '<input type="text" id="wk_status" list="wk_statusList"' + STATUS_EVT + ' value="' + esc(statusOf(p.status)) + '">'
       + statusDatalist() + '</label>'
       + '</div>'
+      + '<div class="grid3 wk-row"><label class="fld"><span>⏰ Hạn giao bản vẽ'
+      + (isAdmin() ? '' : ' <em class="hint-inline">(quản lý đặt)</em>') + '</span>'
+      + '<input type="date" id="wk_deliver" value="' + esc(p.deliver_date || '') + '"' + (isAdmin() ? '' : ' disabled') + '></label>'
+      + '<div class="fld" style="align-self:end;padding-bottom:8px">' + (deliverChip(p) || '<span class="hint">Chưa đặt hạn</span>') + '</div><div></div></div>'
       + (PD.reports ? '</div>' : '<label class="chk chk-box"><input type="checkbox" id="wk_permit"' + (p.permit === '1' ? ' checked' : '') + '>'
       + ' <span><b>Có xin phép xây dựng</b><small>' + (isAdmin()
           ? 'Tự cộng phí xin phép của đối tác vào công nợ' + (partnerPermit(p.partner_id) ? ' (' + money(partnerPermit(p.partner_id)) + ')' : '')
@@ -2117,6 +2185,8 @@ function wkSave(){
   if (pm) rec.permit = pm.checked;      // Thẩm tra không có 2 ô này
   if (nt) rec.note = nt.value;
   if (PD.reports) rec.reports = PD.reports;
+  var dv = document.getElementById('wk_deliver');
+  if (dv && isAdmin()) rec.deliver_date = dv.value;
   call('apiSaveWork', [rec]).then(function(){
     closeDlg();
     return reloadAll();

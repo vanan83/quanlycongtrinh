@@ -97,6 +97,11 @@
         <div class="card red"><div class="t">Còn phải thu</div><div class="v" id="c_remain">0 đ</div></div>
       </div>
 
+      <div class="panel hidden" style="margin-bottom:14px" id="duePanelWrap">
+        <h3>⏰ Hạn giao bản vẽ — trễ và sắp đến hạn</h3>
+        <ul class="alerts" id="dueList"></ul>
+      </div>
+
       <div class="chartrow dash-top" style="margin-bottom:14px">
         <div class="panel dash-recent">
           <h3>Công trình gần đây</h3>
@@ -150,6 +155,7 @@
           <option value="notdone">Chưa xong</option>
           <option value="noarea">Chưa nhập diện tích</option>
           <option value="donenoarea">Đã xong nhưng chưa có diện tích</option>
+          <option value="late">Trễ / sắp đến hạn giao bản vẽ</option>
           <option value="pending">Có phát sinh chờ duyệt</option>
           <option value="nopartner" class="admin-only">Chưa gán đối tác</option>
           <option value="missing">Thư mục đã xóa</option>
@@ -158,11 +164,12 @@
         <button class="btn primary" onclick="editWork()">✎ Nhập diện tích / phát sinh</button>
       </div>
       <p class="hint" id="wkSync" style="margin:-4px 0 10px"></p>
+      <div class="warnbar hidden" id="wkLate" onclick="wkShowLate()"></div>
       <div class="warnbar hidden" id="wkWarn" onclick="wkShowDoneNoArea()"></div>
       <div class="tablewrap">
         <table id="tblWork">
           <thead><tr><th class="stt">STT</th><th>Công trình</th><th class="mid">Đối tác</th>
-            <th class="mid" title="Số ngày kể từ khi đối tác gửi: xanh ≤ 3 ngày, vàng 4–7 ngày, đỏ quá 7 ngày; ✓ Xong = đã hoàn thành / đã gửi bản vẽ">Đã nhận</th>
+            <th class="mid" title="Số ngày kể từ khi đối tác gửi: xanh ≤ 3 ngày, vàng 4–7 ngày, đỏ quá 7 ngày; ✓ Xong = đã hoàn thành. Dòng dưới: hạn giao bản vẽ (đỏ = trễ, vàng = còn ≤ 3 ngày)">Đã nhận / Hạn giao</th>
             <th class="num">Diện tích (m²)</th><th class="mid">Tình trạng</th>
             <th class="mid">Phát sinh</th><th class="mid">Cập nhật</th><th>Ghi chú</th>
             <th class="mid">Drive</th><th class="mid" title="Mở thư mục đồng bộ trên máy tính này">Máy tính</th></tr></thead>
