@@ -955,3 +955,5 @@ table.dqlist .s-m{display:none}
 #tblPayroll .xferin{width:132px;min-width:132px}
 #tblPayroll td.cost{background:#FFF1F1;color:#A3202B;white-space:nowrap}
 #tblPayroll thead th.cost{background:linear-gradient(180deg,#E5484D,#C2303B)}
+.cfbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:-4px 0 12px;font-size:13.5px;color:var(--navy)}
+.cfbar select{padding:6px 10px}

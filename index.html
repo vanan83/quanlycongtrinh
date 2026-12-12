@@ -297,7 +297,25 @@
           <button class="btn sm" onclick="prMonth(0)">Tháng này</button>
         </div>
       </div>
+      <div class="cfbar">
+        <b>Thu – chi:</b>
+        <select id="prRange" style="width:auto" onchange="prRangeChange()">
+          <option value="m">Tháng đang xem</option>
+          <option value="ytd">Từ đầu năm đến nay</option>
+          <option value="y">Cả năm</option>
+          <option value="c">Chọn khoảng tháng…</option>
+        </select>
+        <span id="prRangeCustom" class="hidden">
+          từ <select id="prFrom" style="width:auto" onchange="prRangeChange()"></select>
+          đến <select id="prTo" style="width:auto" onchange="prRangeChange()"></select>
+        </span>
+        <span class="hint" id="prRangeNote" style="margin:0"></span>
+      </div>
       <div class="cards" id="prCards"></div>
+      <div class="tablewrap hidden" id="prCfWrap" style="margin-bottom:16px;max-height:none">
+        <table id="tblCf"><thead><tr><th>Tháng</th><th class="num">Thu công trình</th><th class="num">Chi lương</th>
+          <th class="num">Chênh lệch</th><th class="num">Luỹ kế</th></tr></thead><tbody></tbody><tfoot></tfoot></table>
+      </div>
       <div class="toolbar">
         <span id="prStatus"></span>
         <div class="grow"></div>

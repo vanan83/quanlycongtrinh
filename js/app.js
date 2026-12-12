@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.12-22';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.12-23';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -2532,10 +2532,11 @@ function tsToggle(date, session){
 
 /* ==================================================== BẢNG LƯƠNG (quản trị) */
 
-var PR = { month: '', data: null };
+var PR = { month: '', data: null, cf: {} };   // cf = bộ nhớ tổng chi nhiều tháng theo khoảng
 
 function openPayroll(){
   if (!PR.month) PR.month = TODAY.slice(0, 7);
+  PR.cf = {};   // chấm công / lương có thể vừa đổi ở trang khác
   go('payroll');
   loadPayroll();
 }
@@ -2570,6 +2571,7 @@ function prSaveIns(uid, el){
   if (raw !== '' && !r.ins_auto && num(v) === num(r.insurance)) { el.value = moneyPlain(v); return; }
   el.disabled = true;
   call('apiSavePayTransfer', [PR.month, uid, raw === '' ? '' : String(num(v)), 'insurance']).then(function(){
+    PR.cf = {};
     return loadPayroll();
   }).then(function(){
     toast(raw === '' ? 'Đã bỏ số bảo hiểm tháng này của ' + r.name + '.' : 'Đã lưu bảo hiểm cho ' + r.name + '.', 'ok');
@@ -2653,10 +2655,48 @@ function prIncome(month){
   return (DB.advances || []).filter(function(a){ return String(a.advance_date || '').slice(0, 7) === month; });
 }
 
-/** 3 ô trên bảng lương: Thu công trình − Chi lương (Tổng chi) = Chênh lệch, theo tháng đang xem. */
+/** Khoảng tháng đang chọn ở ô "Thu – chi": null = chỉ tháng đang xem. */
+function prRange(){
+  var mode = (document.getElementById('prRange') || {}).value || 'm';
+  var cur = String(TODAY).slice(0, 7), y = PR.month.slice(0, 4);
+  if (mode === 'ytd') return { from: cur.slice(0, 4) + '-01', to: cur, label: 'từ đầu năm ' + cur.slice(0, 4) + ' đến nay' };
+  if (mode === 'y') {
+    var to = y === cur.slice(0, 4) ? cur : (y < cur.slice(0, 4) ? y + '-12' : '');
+    if (!to) return { from: y + '-01', to: y + '-01', label: 'năm ' + y, future: true };
+    return { from: y + '-01', to: to, label: 'năm ' + y + (to !== y + '-12' ? ' (đến tháng ' + Number(to.slice(5)) + ')' : '') };
+  }
+  if (mode === 'c') {
+    var f = document.getElementById('prFrom').value, t = document.getElementById('prTo').value;
+    if (f > t) { var x = f; f = t; t = x; }
+    return { from: f, to: t, label: 'tháng ' + Number(f.slice(5)) + '/' + f.slice(0, 4) + ' – ' + Number(t.slice(5)) + '/' + t.slice(0, 4) };
+  }
+  return null;
+}
+
+function prRangeChange(){
+  var mode = document.getElementById('prRange').value;
+  var cus = document.getElementById('prRangeCustom');
+  if (mode === 'c' && !document.getElementById('prFrom').options.length) {
+    var cur = String(TODAY).slice(0, 7), opts = '', m = (Number(cur.slice(0, 4)) - 2) + '-01';
+    while (m <= cur) { opts = '<option value="' + m + '">' + monthLabel(m) + '</option>' + opts; m = monthAdd(m, 1); }
+    document.getElementById('prFrom').innerHTML = opts;
+    document.getElementById('prTo').innerHTML = opts;
+    document.getElementById('prFrom').value = cur.slice(0, 4) + '-01';
+    document.getElementById('prTo').value = cur;
+  }
+  cus.classList.toggle('hidden', mode !== 'c');
+  prRenderCards(PR.lastChi || 0);
+}
+
+/** Ô trên bảng lương: Thu công trình − Chi lương (Tổng chi) = Chênh lệch — theo tháng đang xem hoặc nhiều tháng. */
 function prRenderCards(chi){
   var box = document.getElementById('prCards');
   if (!box) return;
+  PR.lastChi = chi;
+  var rg = prRange(), wrap = document.getElementById('prCfWrap'), note = document.getElementById('prRangeNote');
+  if (rg) return prRenderRange(rg);
+  wrap.classList.add('hidden');
+  note.textContent = '';
   var list = prIncome(PR.month);
   var thu = list.reduce(function(s, a){ return s + num(a.amount); }, 0);
   var cl = thu - chi;
@@ -2667,6 +2707,57 @@ function prRenderCards(chi){
     + '<div class="s">' + list.length + ' lần thu' + (cur ? ' · tính đến hôm nay' : '') + ' — bấm để xem</div></div>'
     + '<div class="card red"><div class="t">Chi lương (tổng chi)</div><div class="v">' + money(chi) + '</div>'
     + '<div class="s">Thực nhận + bảo hiểm</div></div>'
+    + '<div class="card ' + (cl >= 0 ? 'blue' : 'red') + '"><div class="t">Chênh lệch thu − chi</div>'
+    + '<div class="v">' + (cl < 0 ? '−' : '+') + money(Math.abs(cl)) + '</div>'
+    + '<div class="s">' + (cl >= 0 ? 'Thu đủ trả lương, còn dư' : 'Thu chưa đủ trả lương') + '</div></div>';
+}
+
+/** Thu – chi nhiều tháng: chi lương lấy từ máy chủ (1 lần gọi, nhớ lại), thu tính từ tạm ứng. */
+function prRenderRange(rg){
+  var box = document.getElementById('prCards'), wrap = document.getElementById('prCfWrap');
+  var note = document.getElementById('prRangeNote');
+  if (rg.future) {
+    box.innerHTML = ''; wrap.classList.add('hidden');
+    note.textContent = 'Năm ' + PR.month.slice(0, 4) + ' chưa tới.';
+    return;
+  }
+  var key = rg.from + '_' + rg.to, data = PR.cf[key];
+  if (!data) {
+    note.textContent = 'Đang tính chi lương ' + rg.label + '…';
+    call('apiCashflow', [rg.from, rg.to]).then(function(d){
+      PR.cf[key] = d;
+      var now = prRange();
+      if (now && now.from + '_' + now.to === key) prRenderRange(now);
+    }).catch(fail);
+    return;
+  }
+  var thuAll = 0, chiAll = 0, lk = 0, nThu = 0;
+  var rows = data.map(function(x){
+    var list = prIncome(x.month);
+    var thu = list.reduce(function(s, a){ return s + num(a.amount); }, 0);
+    nThu += list.length;
+    var cl = thu - x.chi;
+    thuAll += thu; chiAll += x.chi; lk += cl;
+    var sg = function(v){ return '<b class="' + (v < 0 ? 'diff-neg' : 'diff-pos') + '">' + (v < 0 ? '−' : '+') + moneyPlain(Math.abs(v)) + '</b>'; };
+    return '<tr style="cursor:pointer" title="Bấm để xem bảng lương tháng này" onclick="PR.month=\'' + x.month + '\';loadPayroll()">'
+      + '<td><b>' + monthLabel(x.month) + '</b>' + (x.locked ? ' <span class="chip red">🔒</span>' : '') + '</td>'
+      + '<td class="num" style="color:#0F7A47">' + (thu ? moneyPlain(thu) : '—') + '</td>'
+      + '<td class="num" style="color:#C2303B">' + (x.none ? '<span class="hint" title="Tháng này chưa chấm công / chưa chốt lương trên app">chưa có bảng lương</span>'
+                                                   : (x.chi ? moneyPlain(x.chi) : '—')) + '</td>'
+      + '<td class="num">' + sg(cl) + '</td><td class="num">' + sg(lk) + '</td></tr>';
+  });
+  var cl = thuAll - chiAll;
+  document.querySelector('#tblCf tbody').innerHTML = rows.reverse().join('');
+  document.querySelector('#tblCf tfoot').innerHTML = '<tr><td><b>TỔNG ' + data.length + ' THÁNG</b></td>'
+    + '<td class="num"><b>' + money(thuAll) + '</b></td><td class="num"><b>' + money(chiAll) + '</b></td>'
+    + '<td class="num"><b>' + (cl < 0 ? '−' : '+') + money(Math.abs(cl)) + '</b></td><td></td></tr>';
+  wrap.classList.remove('hidden');
+  note.textContent = 'Bấm một dòng tháng để xem bảng lương tháng đó.';
+  box.innerHTML =
+      '<div class="card green"><div class="t">Thu công trình ' + esc(rg.label) + '</div><div class="v">' + money(thuAll) + '</div>'
+    + '<div class="s">' + nThu + ' lần thu</div></div>'
+    + '<div class="card red"><div class="t">Chi lương ' + esc(rg.label) + '</div><div class="v">' + money(chiAll) + '</div>'
+    + '<div class="s">Thực nhận + bảo hiểm, ' + data.filter(function(x){ return !x.none; }).length + ' tháng có bảng lương</div></div>'
     + '<div class="card ' + (cl >= 0 ? 'blue' : 'red') + '"><div class="t">Chênh lệch thu − chi</div>'
     + '<div class="v">' + (cl < 0 ? '−' : '+') + money(Math.abs(cl)) + '</div>'
     + '<div class="s">' + (cl >= 0 ? 'Thu đủ trả lương, còn dư' : 'Thu chưa đủ trả lương') + '</div></div>';
@@ -2719,7 +2810,7 @@ function salaryDlg(uid){
                     ot_rate: ot.dataset.manual ? docTien(ot.value) : 0,      // 0 = tự động theo lương cơ bản
                     off_rate: off.dataset.manual ? docTien(off.value) : 0 };
           call('apiSaveSalary', [uid, v]).then(function(){
-            closeDlg();
+            closeDlg(); PR.cf = {};
             return reloadAll().then(loadPayroll);
           }).then(function(){ toast('Đã lưu mức lương.', 'ok'); }).catch(fail);
         } },
@@ -2753,7 +2844,7 @@ function prLock(){
     lock ? 'Giữ cố định bảng lương tháng này. Nhân viên sẽ <b>không sửa được chấm công / tăng ca</b> của tháng này nữa.'
          : 'Mở chốt để sửa lại chấm công / tăng ca. Bảng lương sẽ tính lại theo chấm công hiện tại.',
     function(){
-      call('apiPayrollLock', [PR.month, lock]).then(function(){ closeDlg(); return loadPayroll(); })
+      call('apiPayrollLock', [PR.month, lock]).then(function(){ closeDlg(); PR.cf = {}; return loadPayroll(); })
         .then(function(){ toast(lock ? 'Đã chốt lương ' + monthLabel(PR.month) + '.' : 'Đã mở chốt.', 'ok'); }).catch(fail);
     }, lock ? 'primary' : 'danger');
 }
