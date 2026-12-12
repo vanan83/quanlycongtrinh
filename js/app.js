@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.12-20';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.12-21';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -3168,7 +3168,8 @@ function renderUsers(){
       + '<td class="mid">' + (u.role === 'admin' ? '<span class="chip blue">Quản lý</span>'
                                                  : '<span class="chip gray">Nhân viên</span>') + '</td>'
       + '<td class="mid">' + (u.active === '0' ? '<span class="chip red">Đã khóa</span>'
-                                               : '<span class="chip green">Hoạt động</span>') + '</td>'
+                                               : '<span class="chip green">Hoạt động</span>')
+      + (u.test === '1' ? ' <span class="chip amber" title="Tài khoản thử nghiệm — không hiện ở Bảng lương">Test</span>' : '') + '</td>'
       + '<td class="mid" style="white-space:nowrap" onclick="event.stopPropagation()">'
       + '<button class="btn sm" onclick="copyUser(' + u.id + ')">📋 Sao chép</button> '
       + '<button class="btn sm" onclick="resetUser(' + u.id + ')">Đặt lại MK</button></td></tr>';
@@ -3228,6 +3229,9 @@ function userDlg(u){
         + '<label style="display:flex;gap:7px;align-items:center;font-size:13px;margin:4px 0 10px">'
         + '<input type="checkbox" id="us_active" style="width:auto"' + (u.active !== '0' ? ' checked' : '') + '>'
         + ' Cho phép đăng nhập</label>'
+        + '<label style="display:flex;gap:7px;align-items:center;font-size:13px;margin:-4px 0 10px">'
+        + '<input type="checkbox" id="us_test" style="width:auto"' + (u.test === '1' ? ' checked' : '') + '>'
+        + ' <span><b>Test</b> — tài khoản thử nghiệm, không hiện ở Bảng lương</span></label>'
         + '<label class="fld"><span>Ghi chú</span><input type="text" id="us_note" value="' + esc(u.note) + '"></label>',
     buttons: [
       { label: 'Hủy', act: closeDlg },
@@ -3239,6 +3243,7 @@ function userDlg(u){
             role: document.getElementById('us_role').value,
             password: document.getElementById('us_pass').value.trim(),
             active: document.getElementById('us_active').checked,
+            test: document.getElementById('us_test').checked,
             note: document.getElementById('us_note').value,
           };
           if (!rec.username) return toast('Hãy nhập tên đăng nhập.', 'err');
