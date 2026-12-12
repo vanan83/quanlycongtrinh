@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.12-11';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.12-12';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -1972,15 +1972,13 @@ function workDlg(id){
       + '<input type="text" id="wk_status" list="wk_statusList"' + STATUS_EVT + ' value="' + esc(statusOf(p.status)) + '">'
       + statusDatalist() + '</label>'
       + '</div>'
-      + '<div class="grid3 wk-row"><label class="fld"><span>📥 Ngày nhận hồ sơ'
-      + (isAdmin() ? '' : ' <em class="hint-inline">(quản lý đặt)</em>') + '</span>'
-      + '<input type="date" id="wk_recv" value="' + esc(p.create_date || '') + '"' + (isAdmin() ? '' : ' disabled')
+      + '<div class="grid3 wk-row"><label class="fld"><span>📥 Ngày nhận hồ sơ</span>'
+      + '<input type="date" id="wk_recv" value="' + esc(p.create_date || '') + '"'
       + ' title="Mặc định là ngày tạo thư mục. Khách gửi đủ thông tin muộn hơn thì sửa lại."></label>'
-      + '<label class="fld"><span>⏰ Hạn giao bản vẽ'
-      + (isAdmin() ? '' : ' <em class="hint-inline">(quản lý đặt)</em>') + '</span>'
-      + '<input type="date" id="wk_deliver" value="' + esc(p.deliver_date || '') + '"' + (isAdmin() ? '' : ' disabled') + '></label>'
+      + '<label class="fld"><span>⏰ Hạn giao bản vẽ</span>'
+      + '<input type="date" id="wk_deliver" value="' + esc(p.deliver_date || '') + '"></label>'
       + '<div class="fld" style="align-self:end;padding-bottom:8px">' + (deliverChip(p) || '<span class="hint">Chưa đặt hạn</span>') + '</div></div>'
-      + (isAdmin() ? '<p class="hint" style="margin:-6px 0 8px">Ngày nhận hồ sơ mặc định là ngày tạo thư mục — khách gửi đủ thông tin muộn hơn thì sửa lại cho đúng.</p>' : '')
+      + '<p class="hint" style="margin:-6px 0 8px">Ngày nhận hồ sơ mặc định là ngày tạo thư mục — khách gửi đủ thông tin muộn hơn thì sửa lại cho đúng.</p>'
       + (PD.reports ? '</div>' : '<label class="chk chk-box"><input type="checkbox" id="wk_permit"' + (p.permit === '1' ? ' checked' : '') + '>'
       + ' <span><b>Có xin phép xây dựng</b><small>' + (isAdmin()
           ? 'Tự cộng phí xin phép của đối tác vào công nợ' + (partnerPermit(p.partner_id) ? ' (' + money(partnerPermit(p.partner_id)) + ')' : '')
@@ -1992,8 +1990,7 @@ function workDlg(id){
           + '<button class="btn sm primary" style="margin-top:10px" onclick="rpAdd()" id="rp_addBtn"></button></div>' : '')
       + '<div class="sect"><h4>Phát sinh</h4><div id="ar_box"></div>'
       + '<button class="btn sm primary" style="margin-top:10px" onclick="arisingDlg(PD.id)">± Thêm phát sinh</button>'
-      + '<p class="hint">' + (isAdmin() ? 'Quản lý thêm phát sinh thì được duyệt luôn, tự cộng vào công nợ.'
-                                        : 'Phát sinh gửi lên sẽ chờ quản lý duyệt.') + '</p></div>'
+      + '<p class="hint">Phát sinh nhập vào được tính luôn vào công nợ, quản lý xem lại trong lịch sử.</p></div>'
       + historyBox(p.id),
     buttons: buttons,
   });
@@ -2070,7 +2067,7 @@ function renderArBox(){
       acts += '<button class="btn ghost sm" title="Sửa phát sinh này" onclick="arisingDlg(PD.id,' + a.id + ')">✏️</button>';
     }
     if (isAdmin()) acts += '<button class="btn ghost sm" onclick="reviewDlg(' + a.id + ',true)">Duyệt…</button>';
-    if (isAdmin() || (a.created_uid === ME.username && a.status === 'pending')){
+    if (isAdmin() || a.created_uid === ME.username){
       acts += '<button class="btn ghost sm" style="color:#D64545" onclick="wkDelArising(' + a.id + ')">✕</button>';
     }
     return '<div class="ar-item"><div class="ar-no">' + (seq[a.id] ? 'Lần ' + seq[a.id] : '—') + '</div>'
@@ -2098,8 +2095,7 @@ function arisingDlg(projectId, editId){
         + '</div>'
         + '<label class="fld"><span>Nội dung / ghi chú</span>'
         + '<textarea id="ps_text" placeholder="VD: Hồ sơ phát sinh lần ' + lan + ' — điều chỉnh mái, thêm tầng tum…"></textarea></label>'
-        + '<p class="hint" style="margin:0">' + (isAdmin() ? 'Quản lý nhập thì được duyệt luôn và cộng ngay vào công nợ của công trình.'
-                                                       : 'Phát sinh sẽ chờ quản lý duyệt rồi mới cộng vào công nợ.') + '</p>',
+        + '<p class="hint" style="margin:0">Lưu xong được cộng ngay vào công nợ của công trình (không cần chờ duyệt).</p>',
     buttons: [
       { label: 'Hủy', act: closeDlg },
       { label: 'Lưu phát sinh', cls: 'primary', act: function(){
@@ -2117,7 +2113,7 @@ function arisingDlg(projectId, editId){
             renderArBox();
             if (document.getElementById('pj_amount')) pjRecalc();
             toast(wasPaid ? 'Đã thêm phát sinh lần ' + lan + ': ' + money(rec.amount) + '. Công trình đã thu đủ trước đó — khoản này vào Công nợ (PS chưa thu).'
-                  : (isAdmin() ? 'Đã thêm phát sinh lần ' + lan + ': ' + money(rec.amount) + '.' : 'Đã gửi phát sinh lần ' + lan + ', chờ quản lý duyệt.'), 'ok');
+                  : 'Đã thêm phát sinh lần ' + lan + ': ' + money(rec.amount) + '.', 'ok');
           }).catch(fail);
         } },
     ],
@@ -2128,7 +2124,6 @@ function arisingDlg(projectId, editId){
 /** Sửa một phát sinh đã nhập (✏️). */
 function arisingEditDlg(p, a){
   var lan = arisingSeq(p.id).map[a.id];
-  var warn = !isAdmin() && a.status !== 'pending';
   openDlg({
     nested: document.getElementById('mask').classList.contains('on'),
     title: '✏️ Sửa phát sinh' + (lan ? ' lần ' + lan : '') + ' — ' + esc(p.name),
@@ -2138,10 +2133,7 @@ function arisingEditDlg(p, a){
         + (num(a.amount) ? moneyPlain(a.amount) : '') + '"></label>'
         + '</div>'
         + '<label class="fld"><span>Nội dung / ghi chú</span><textarea id="ps_text">' + esc(a.content) + '</textarea></label>'
-        + '<p class="hint" style="margin:0">' + (isAdmin()
-            ? (a.status === 'approved' ? 'Khoản này đã duyệt — số được duyệt sẽ đổi theo số tiền mới.' : 'Lần sửa được ghi vào Lịch sử sửa.')
-            : (warn ? '⚠️ Khoản này đã được quản lý xử lý — sửa xong sẽ quay về <b>Chờ duyệt</b> để duyệt lại.'
-                    : 'Lần sửa được ghi vào Lịch sử sửa.')) + '</p>',
+        + '<p class="hint" style="margin:0">Số tiền mới được tính ngay vào công nợ; lần sửa ghi vào Lịch sử sửa.</p>',
     buttons: [
       { label: 'Hủy', act: closeDlg },
       { label: 'Lưu thay đổi', cls: 'primary', act: function(){
@@ -2192,9 +2184,9 @@ function wkSave(){
   if (nt) rec.note = nt.value;
   if (PD.reports) rec.reports = PD.reports;
   var dv = document.getElementById('wk_deliver');
-  if (dv && isAdmin()) rec.deliver_date = dv.value;
+  if (dv) rec.deliver_date = dv.value;
   var rv = document.getElementById('wk_recv');
-  if (rv && isAdmin() && rv.value) rec.create_date = rv.value;
+  if (rv && rv.value) rec.create_date = rv.value;
   call('apiSaveWork', [rec]).then(function(){
     closeDlg();
     return reloadAll();
