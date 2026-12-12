@@ -16,6 +16,35 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="styles.css">
+<style id="dqDocCss">
+.vb{font-family:"Times New Roman",Times,serif;font-size:13pt;line-height:1.35;color:#000}
+.vb p{margin:0 0 3pt;text-align:justify}
+.vb .c{text-align:center}.vb .r{text-align:right}.vb .b{font-weight:bold}.vb .i{font-style:italic}
+.vb .sm{font-size:11.5pt}.vb .navy{color:#0B3D91}.vb .red{color:#C00000}
+.vb .in{margin-left:0.6cm}
+.vb .g{margin-left:0.6cm;text-indent:-0.4cm}
+.vb .cc{font-size:12.5pt;margin-bottom:1pt}
+.vb .ind{text-indent:0.8cm}
+.vb .muc{margin:4pt 0 2pt}
+.vb h4.dieu{font-size:13pt;color:#0B3D91;margin:9pt 0 3pt;font-weight:bold}
+.vb table{font-family:inherit}
+.vb table th,.vb table td{border:0;background:none;color:#000;text-transform:none;letter-spacing:0;font-weight:normal;position:static;white-space:normal;min-width:0;box-shadow:none;font-size:inherit;height:auto}
+.vb table tr:hover td,.vb table tr:nth-child(n) td{background:none}
+.vb table.t{border-collapse:collapse;width:100%;margin:3pt 0}
+.vb table.t th,.vb table.t td{border:1px solid #7F8FA6;padding:3pt 5pt;vertical-align:middle;font-size:12pt}
+.vb table.t th{background:#DCE8F7;text-align:center;font-weight:bold}
+.vb table.t tr.tot td,.vb table.t tr.tot:hover td{background:#FFE699}
+.vb td.b{font-weight:bold}.vb td.r{text-align:right}.vb td.c{text-align:center}.vb td.red{color:#C00000}.vb td.sm{font-size:11pt}
+.vb tbody.tall td{height:22pt}
+.vb table.info{border-collapse:collapse;width:100%}
+.vb table.info td{padding:1pt 0;vertical-align:top}
+.vb table.info td:first-child{width:26%}
+.vb table.ky{width:100%;border-collapse:collapse;margin-top:10pt;page-break-inside:avoid}
+.vb table.ky td{width:50%;vertical-align:top}
+.vb .bghead{border-bottom:2px solid #0B3D91;padding-bottom:4pt}
+.vb .ph{background:#FFF176}
+.vb .pb{page-break-before:always;height:0}
+</style>
 </head>
 <body spellcheck="false">   <!-- tắt gạch chân đỏ kiểm tra chính tả trong mọi ô nhập (kể cả hộp thoại tạo sau) -->
 <div id="busy"></div>
@@ -66,6 +95,7 @@
     <div class="navsec admin-only">Quản lý</div>
     <button class="navbtn admin-only" data-page="arisings"><i class="ic">🧾</i><span class="lb">Phát sinh</span><span class="navbadge" id="arBadge"></span></button>
     <button class="navbtn admin-only" data-page="projects"><i class="ic">🏗️</i><span class="lb">Công trình</span></button>
+    <button class="navbtn admin-only" data-page="docs" onclick="setTimeout(renderDocs,0)"><i class="ic">📝</i><span class="lb">Báo giá &amp; Hợp đồng</span></button>
     <button class="navbtn admin-only" data-page="debt"><i class="ic">💰</i><span class="lb">Công nợ</span></button>
     <button class="navbtn admin-only" data-page="history"><i class="ic">📜</i><span class="lb">Lịch sử sửa</span></button>
     <button class="navbtn staff-only" data-page="area"><i class="ic">📐</i><span class="lb">Tính diện tích</span></button>
@@ -404,6 +434,83 @@
     </section>
 
     <!-- ------------------------------------------------------- THIẾT LẬP -->
+    <!-- ------------------------------------------------------- BÁO GIÁ & HỢP ĐỒNG -->
+    <section class="page" id="page-docs">
+      <div class="phead">
+        <div><h1>Báo giá &amp; Hợp đồng</h1>
+          <p>Nhập một lần → báo giá, hợp đồng thiết kế, hợp đồng giám sát. In / lưu PDF / tải Word / chép tin nhắn Zalo</p></div>
+        <div class="grow"></div>
+        <button class="btn" onclick="dqCfgDlg()">⚙ Bảng giá gói &amp; thông tin</button>
+      </div>
+      <div class="dqwrap">
+        <div class="panel dqform">
+          <div class="segtabs" id="dqTabs">
+            <button type="button" data-t="bg" onclick="dqTab('bg')">Báo giá</button>
+            <button type="button" data-t="tk" onclick="dqTab('tk')">HĐ thiết kế</button>
+            <button type="button" data-t="gs" onclick="dqTab('gs')">HĐ giám sát</button>
+          </div>
+          <label class="fld"><span>Lấy thông tin từ công trình (tùy chọn)</span>
+            <div style="display:flex;gap:6px"><select id="dq_proj" style="flex:1;min-width:0"></select>
+              <button type="button" class="btn sm" onclick="dqFromProject()">Lấy</button></div></label>
+          <div class="grid2">
+            <label class="fld"><span>Số</span><input type="text" id="dq_so" placeholder="VD: 05"></label>
+            <label class="fld"><span>Ngày lập</span><input type="date" id="dq_ngay"></label>
+          </div>
+          <h4 class="dqh">Chủ nhà</h4>
+          <label class="fld"><span>Kính gửi / Họ tên chủ đầu tư</span><input type="text" id="dq_ten" placeholder="VD: Ông Nguyễn Văn A"></label>
+          <div class="grid2">
+            <label class="fld"><span>Điện thoại</span><input type="text" inputmode="tel" id="dq_dt"></label>
+            <label class="fld" data-for="tk gs"><span>CCCD số</span><input type="text" id="dq_cccd" inputmode="numeric"></label>
+            <label class="fld" data-for="tk gs"><span>CCCD cấp ngày</span><input type="text" id="dq_cccd_ngay" placeholder="dd/mm/yyyy"></label>
+            <label class="fld" data-for="tk gs"><span>Nơi cấp</span><input type="text" id="dq_cccd_noi"></label>
+          </div>
+          <label class="fld" data-for="tk gs"><span>Địa chỉ thường trú</span><input type="text" id="dq_diachi"></label>
+          <h4 class="dqh">Công trình</h4>
+          <label class="fld"><span>Tên công trình</span><input type="text" id="dq_ct" placeholder="VD: Nhà ở gia đình Ông A"></label>
+          <label class="fld"><span>Địa điểm xây dựng</span><input type="text" id="dq_dd"></label>
+          <div class="grid2">
+            <label class="fld"><span>Số tầng</span><input type="text" id="dq_tang" placeholder="VD: 3 hoặc 3 + tum"></label>
+            <label class="fld"><span>Tổng diện tích sàn (m²)</span><input type="text" id="dq_dtich" inputmode="decimal"></label>
+          </div>
+          <div data-for="bg tk">
+            <h4 class="dqh">Gói thiết kế</h4>
+            <div class="grid2">
+              <label class="fld"><span>Mục 1 – Gói</span><select id="dq_goi"></select></label>
+              <label class="fld"><span>Giảm giá (%)</span><input type="text" id="dq_giam" inputmode="decimal" placeholder="0"></label>
+            </div>
+            <label class="chk"><input type="checkbox" id="dq_dutoan"> Thêm <b>Lập dự toán</b> (đơn giá theo bảng giá)</label>
+            <div id="dqExtra"></div>
+            <button type="button" class="btn sm" onclick="dqExtraAdd()">+ Thêm hạng mục</button>
+            <label class="fld" data-for="tk" style="margin-top:10px"><span>Tạm ứng khi ký (%)</span><input type="text" id="dq_tamung" inputmode="decimal"></label>
+          </div>
+          <div data-for="gs">
+            <h4 class="dqh">Giám sát phần thô</h4>
+            <div class="grid2">
+              <label class="fld"><span>Phí giám sát (đ/tháng)</span><input type="text" id="dq_gs_phi" inputmode="numeric"></label>
+              <label class="fld"><span>Bắt đầu từ ngày</span><input type="date" id="dq_gs_batdau"></label>
+              <label class="fld"><span>Dự kiến (tháng)</span><input type="text" id="dq_gs_thang" inputmode="numeric"></label>
+              <label class="fld"><span>Giấy phép XD số</span><input type="text" id="dq_gpxd"></label>
+            </div>
+            <label class="fld"><span>Đơn vị thiết kế</span><input type="text" id="dq_tkdv"></label>
+            <label class="fld"><span>Nhà thầu thi công</span><input type="text" id="dq_nhathau"></label>
+          </div>
+          <label class="fld" data-for="tk gs"><span>Nơi ký hợp đồng</span><input type="text" id="dq_noiky"></label>
+          <button type="button" class="btn sm ghost" onclick="dqClear()">🗑 Xóa thông tin đã nhập</button>
+        </div>
+        <div class="dqright">
+          <div class="dqbar">
+            <div id="dqTotal" class="dqtotal"></div>
+            <div class="grow"></div>
+            <button class="btn primary" onclick="dqPrint()">🖨 In / Lưu PDF</button>
+            <button class="btn" onclick="dqWord()">⬇ Word</button>
+            <button class="btn" onclick="dqZalo()">📋 Chép tin nhắn</button>
+          </div>
+          <div class="dqpaperwrap" id="dqPaperWrap"><div class="dqpaper vb" id="dqPaper"><div id="dqDoc"></div></div></div>
+          <p class="hint">Chỗ tô vàng = chưa nhập (khi in để trống chấm chấm để điền tay). Trên điện thoại: bấm <b>In / Lưu PDF</b> → chọn “Lưu thành PDF” hoặc chia sẻ thẳng qua Zalo.</p>
+        </div>
+      </div>
+    </section>
+
     <section class="page" id="page-settings">
       <div class="phead"><div><h1 id="stTitle">Thiết lập</h1><p id="stSub">Tài khoản, cảnh báo, sao lưu và dữ liệu</p></div></div>
 
@@ -535,6 +642,7 @@
 <!-- ============================================================ HỘP THOẠI -->
 <!-- Hai lớp riêng biệt: lớp 2 dùng cho hộp thoại mở từ trong hộp thoại (tạm ứng,
      bảng tầng) — nhờ vậy form công trình ở lớp 1 vẫn còn nguyên nội dung đang gõ. -->
+<div id="dqPrintArea"></div>
 <div class="mask" id="mask"><div class="dlg" id="dlg">
   <div class="dlghead" title="Cầm kéo để di chuyển"><h2 id="dlgTitle"></h2><button type="button" class="dlgx" onclick="closeDlg()" title="Đóng (Esc)" aria-label="Đóng">✕</button></div>
   <div class="body" id="dlgBody"></div>
@@ -548,5 +656,6 @@
 
 <script src="js/config.js"></script>
 <script src="js/app.js"></script>
+<script src="js/hopdong.js"></script>
 </body>
 </html>

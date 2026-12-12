@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.12-6';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.12-7';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -351,6 +351,7 @@ function renderAll(){
   renderArisings();
   renderUsers();
   renderHistory();
+  if (typeof renderDocs === 'function') renderDocs();
 }
 
 function go(page){
@@ -1921,7 +1922,7 @@ function recvCell(r){
   // đã xong / đã gửi bản vẽ: không đếm ngày nữa, ghi rõ "✓ Xong" để khỏi lẫn với nhãn đang chờ
   var txt = done ? '✓ Xong' : d <= 0 ? 'Hôm nay' : d + ' ngày';
   var dc = deliverChip(r);
-  return '<span class="chip days ' + cls + '" title="Đối tác gửi ngày ' + vn(r.create_date) + '">' + txt + '</span>'
+  return '<span class="chip days ' + cls + '" title="Nhận hồ sơ ngày ' + vn(r.create_date) + '">' + txt + '</span>'
     + '<br>' + (dc ? '<span style="display:inline-block;margin-top:3px">' + dc + '</span>'
                    : '<span class="hint" style="font-size:11px">' + vn(r.create_date) + '</span>');
 }
@@ -1971,10 +1972,15 @@ function workDlg(id){
       + '<input type="text" id="wk_status" list="wk_statusList"' + STATUS_EVT + ' value="' + esc(statusOf(p.status)) + '">'
       + statusDatalist() + '</label>'
       + '</div>'
-      + '<div class="grid3 wk-row"><label class="fld"><span>⏰ Hạn giao bản vẽ'
+      + '<div class="grid3 wk-row"><label class="fld"><span>📥 Ngày nhận hồ sơ'
+      + (isAdmin() ? '' : ' <em class="hint-inline">(quản lý đặt)</em>') + '</span>'
+      + '<input type="date" id="wk_recv" value="' + esc(p.create_date || '') + '"' + (isAdmin() ? '' : ' disabled')
+      + ' title="Mặc định là ngày tạo thư mục. Khách gửi đủ thông tin muộn hơn thì sửa lại."></label>'
+      + '<label class="fld"><span>⏰ Hạn giao bản vẽ'
       + (isAdmin() ? '' : ' <em class="hint-inline">(quản lý đặt)</em>') + '</span>'
       + '<input type="date" id="wk_deliver" value="' + esc(p.deliver_date || '') + '"' + (isAdmin() ? '' : ' disabled') + '></label>'
-      + '<div class="fld" style="align-self:end;padding-bottom:8px">' + (deliverChip(p) || '<span class="hint">Chưa đặt hạn</span>') + '</div><div></div></div>'
+      + '<div class="fld" style="align-self:end;padding-bottom:8px">' + (deliverChip(p) || '<span class="hint">Chưa đặt hạn</span>') + '</div></div>'
+      + (isAdmin() ? '<p class="hint" style="margin:-6px 0 8px">Ngày nhận hồ sơ mặc định là ngày tạo thư mục — khách gửi đủ thông tin muộn hơn thì sửa lại cho đúng.</p>' : '')
       + (PD.reports ? '</div>' : '<label class="chk chk-box"><input type="checkbox" id="wk_permit"' + (p.permit === '1' ? ' checked' : '') + '>'
       + ' <span><b>Có xin phép xây dựng</b><small>' + (isAdmin()
           ? 'Tự cộng phí xin phép của đối tác vào công nợ' + (partnerPermit(p.partner_id) ? ' (' + money(partnerPermit(p.partner_id)) + ')' : '')
@@ -2187,6 +2193,8 @@ function wkSave(){
   if (PD.reports) rec.reports = PD.reports;
   var dv = document.getElementById('wk_deliver');
   if (dv && isAdmin()) rec.deliver_date = dv.value;
+  var rv = document.getElementById('wk_recv');
+  if (rv && isAdmin() && rv.value) rec.create_date = rv.value;
   call('apiSaveWork', [rec]).then(function(){
     closeDlg();
     return reloadAll();
