@@ -186,7 +186,6 @@
           <option value="noarea">Chưa nhập diện tích</option>
           <option value="donenoarea">Đã xong nhưng chưa có diện tích</option>
           <option value="late">Trễ / sắp đến hạn giao bản vẽ</option>
-          <option value="pending">Có phát sinh chờ duyệt</option>
           <option value="nopartner" class="admin-only">Chưa gán đối tác</option>
           <option value="missing">Thư mục đã xóa</option>
         </select>
@@ -236,29 +235,27 @@
     <section class="page" id="page-arisings">
       <div class="phead">
         <div><h1>Phát sinh</h1>
-          <p>Nhân viên đề xuất, quản lý duyệt — chỉ phát sinh đã duyệt mới cộng vào thành tiền</p></div>
+          <p>Tất cả phát sinh đã nhập — ai nhập cũng được tính luôn vào công nợ, quản lý xem lại ở đây</p></div>
       </div>
       <div class="toolbar">
+        <input type="text" class="grow" id="arSearch" placeholder="Tìm công trình, nội dung, người nhập…" oninput="renderArisings()">
         <select id="arFilter" style="width:auto" onchange="renderArisings()">
-          <option value="pending">Chờ duyệt</option>
-          <option value="approved">Đã duyệt</option>
-          <option value="rejected">Từ chối</option>
           <option value="">Tất cả</option>
+          <option value="pending">Chờ duyệt (bản cũ)</option>
+          <option value="rejected">Từ chối</option>
         </select>
-        <div class="grow"></div>
         <button class="btn danger" onclick="arDelete()">Xóa</button>
-        <button class="btn" onclick="arReview('rejected')">✕ Từ chối</button>
-        <button class="btn success" onclick="arReview('approved')">✔ Duyệt</button>
+        <button class="btn primary" onclick="arReview()">✎ Sửa</button>
       </div>
       <div class="tablewrap">
         <table id="tblArisings">
-          <thead><tr><th class="stt">#</th><th class="mid">Ngày gửi</th><th>Công trình</th>
-            <th>Nội dung</th><th class="num">Đề xuất</th><th class="num">Được duyệt</th>
-            <th class="mid">Trạng thái</th><th class="mid">Người gửi</th><th class="mid">Người duyệt</th></tr></thead>
+          <thead><tr><th class="stt">#</th><th class="mid">Ngày</th><th>Công trình</th>
+            <th>Nội dung</th><th class="num">Số tiền</th><th class="mid">Người nhập</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
-      <p class="hint">Bấm đúp một dòng để duyệt và sửa số tiền được duyệt.</p>
+      <p class="hint" id="arSum"></p>
+      <p class="hint">Bấm đúp một dòng để sửa số tiền hoặc từ chối khoản nhập sai.</p>
     </section>
 
     <!-- ------------------------------------------------------- CHẤM CÔNG / TĂNG CA (dùng chung) -->

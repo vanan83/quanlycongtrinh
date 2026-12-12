@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.12-15';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.12-16';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -1845,7 +1845,7 @@ function renderWork(){
     var ps = '';
     if (r._pending) ps += '<span class="chip amber">' + r._pending + ' chờ duyệt</span> ';
     if (r._ok) ps += isAdmin() ? '<span class="chip green">+' + moneyPlain(approvedArising(r.id)) + '</span>'
-                               : '<span class="chip green">' + r._ok + ' đã duyệt</span>';
+                               : '<span class="chip green">' + r._ok + ' phát sinh</span>';
     html += '<tr class="' + (gone ? 'gone' : '') + '" data-id="' + r.id + '"'
       + ' onclick="pick(\'tblWork\',' + r.id + ',event)" ondblclick="workDlg(' + r.id + ')">'
       + '<td class="stt">' + (r.ord === null || r.ord === undefined ? '' : r.ord) + '</td>'
@@ -2060,13 +2060,13 @@ function renderArBox(){
   var list = arisingsOf(PD.id), seq = arisingSeq(PD.id).map;
   box.innerHTML = list.length ? list.map(function(a){
     var st = a.status === 'approved'
-      ? '<span class="chip green">Đã duyệt' + (isAdmin() && num(a.approved_amount) !== num(a.amount) ? ' ' + moneyPlain(a.approved_amount) : '') + '</span>'
+      ? (num(a.approved_amount) !== num(a.amount) ? '<span class="chip green" title="Quản lý đã sửa số tính vào công nợ">QL sửa ' + moneyPlain(a.approved_amount) + '</span>' : '')
       : (a.status === 'rejected' ? '<span class="chip red">Từ chối</span>' : '<span class="chip amber">Chờ duyệt</span>');
     var acts = '';
     if (isAdmin() || a.created_uid === ME.username){
       acts += '<button class="btn ghost sm" title="Sửa phát sinh này" onclick="arisingDlg(PD.id,' + a.id + ')">✏️</button>';
     }
-    if (isAdmin()) acts += '<button class="btn ghost sm" onclick="reviewDlg(' + a.id + ',true)">Duyệt…</button>';
+    if (isAdmin() && a.status === 'pending') acts += '<button class="btn ghost sm" onclick="reviewDlg(' + a.id + ',true)">Duyệt…</button>';
     if (isAdmin() || a.created_uid === ME.username){
       acts += '<button class="btn ghost sm" style="color:#D64545" onclick="wkDelArising(' + a.id + ')">✕</button>';
     }
@@ -2282,22 +2282,35 @@ function renderArisings(){
   document.getElementById('arBadge').textContent = nPend ? String(nPend) : '';
 
   var f = document.getElementById('arFilter').value;
-  var rows = all.filter(function(a){ return !f || a.status === f; })
-    .sort(function(a, b){ return String(b.created_at).localeCompare(String(a.created_at)); });
+  var q = (document.getElementById('arSearch') || {}).value || '';
+  q = q.trim().toLowerCase();
+  var rows = all.filter(function(a){
+    if (f ? a.status !== f : a.status === 'rejected') return false;   // "Tất cả" = không gồm khoản từ chối
+    if (!q) return true;
+    return (projectNameOf(a.project_id) + ' ' + a.content + ' ' + a.created_by).toLowerCase().indexOf(q) >= 0;
+  }).sort(function(a, b){
+    return String(arisingDate(b)).localeCompare(String(arisingDate(a)))
+        || String(b.created_at).localeCompare(String(a.created_at));
+  });
+  var sum = 0;
   document.querySelector('#tblArisings tbody').innerHTML = rows.length ? rows.map(function(a, i){
+    var amt = a.status === 'approved' ? num(a.approved_amount) : num(a.amount);
+    if (a.status === 'approved') sum += amt;   // chỉ khoản đã tính vào công nợ
+    var lan = arisingSeq(a.project_id).map[a.id];
     return '<tr data-id="' + a.id + '" onclick="pick(\'tblArisings\',' + a.id + ',event)"'
       + ' ondblclick="reviewDlg(' + a.id + ',false)">'
       + '<td class="stt">' + (i+1) + '</td>'
-      + '<td class="mid" style="font-size:12px">' + (arisingSeq(a.project_id).map[a.id] ? '<b>Lần ' + arisingSeq(a.project_id).map[a.id] + '</b><br>' : '') + vn(arisingDate(a)) + '</td>'
+      + '<td class="mid" style="font-size:12px">' + (lan ? '<b>Lần ' + lan + '</b><br>' : '') + vn(arisingDate(a)) + '</td>'
       + '<td><b>' + esc(projectNameOf(a.project_id)) + '</b></td>'
-      + '<td>' + esc(a.content) + (a.review_note ? '<br><span class="hint">QL ghi: ' + esc(a.review_note) + '</span>' : '') + '</td>'
-      + '<td class="num">' + (num(a.amount) ? money(a.amount) : '—') + '</td>'
-      + '<td class="num">' + (a.status === 'approved' ? '<b>' + money(a.approved_amount) + '</b>' : '—') + '</td>'
-      + '<td class="mid">' + (AR_STATUS[a.status] || esc(a.status)) + '</td>'
-      + '<td class="mid">' + esc(a.created_by) + '</td>'
-      + '<td class="mid">' + esc(a.reviewed_by) + '</td></tr>';
-  }).join('') : '<tr><td colspan="9" class="empty">' + (f === 'pending' ? 'Không có phát sinh nào chờ duyệt.'
-                                                                         : 'Không có phát sinh nào.') + '</td></tr>';
+      + '<td>' + esc(a.content) + (a.status !== 'approved' ? ' ' + (AR_STATUS[a.status] || '') : '')
+      + (a.review_note ? '<br><span class="hint">QL ghi: ' + esc(a.review_note) + '</span>' : '') + '</td>'
+      + '<td class="num"><b>' + (amt ? money(amt) : '—') + '</b>'
+      + (a.status === 'approved' && num(a.approved_amount) !== num(a.amount)
+          ? '<br><span class="hint">nhập ' + money(a.amount) + '</span>' : '') + '</td>'
+      + '<td class="mid">' + esc(a.created_by) + '</td></tr>';
+  }).join('') : '<tr><td colspan="6" class="empty">Không có phát sinh nào.</td></tr>';
+  var sm = document.getElementById('arSum');
+  if (sm) sm.innerHTML = rows.length ? rows.length + ' khoản · tổng tính vào công nợ <b>' + money(sum) + '</b>' : '';
   if (SEL.tblArisings) pick('tblArisings', SEL.tblArisings);
 }
 
@@ -2322,16 +2335,15 @@ function reviewDlg(aid, nested){
   var a = (DB.arisings || []).filter(function(x){ return String(x.id) === String(aid); })[0];
   if (!a) return;
   var buttons = [{ label: 'Hủy', act: closeDlg }];
-  if (a.status !== 'pending') buttons.push({ label: 'Đưa về chờ duyệt', act: function(){ go2('pending'); } });
   buttons.push({ label: '✕ Từ chối', cls: 'danger', act: function(){ go2('rejected'); } });
-  buttons.push({ label: '✔ Duyệt', cls: 'success', act: function(){ go2('approved'); } });
+  buttons.push({ label: a.status === 'approved' ? 'Lưu' : '✔ Tính vào công nợ', cls: 'primary', act: function(){ go2('approved'); } });
   openDlg({
     nested: !!nested,
-    title: 'Duyệt phát sinh',
+    title: 'Sửa phát sinh',
     body: '<p style="margin-top:0"><b>' + esc(projectNameOf(a.project_id)) + '</b><br>' + esc(a.content) + '</p>'
-        + '<p class="hint">Gửi bởi ' + esc(a.created_by) + ' lúc ' + fmtStamp(a.created_at)
-        + ' — đề xuất <b>' + money(a.amount) + '</b>. Hiện tại: ' + (AR_STATUS[a.status] || '') + '</p>'
-        + '<label class="fld"><span>Số tiền được duyệt (đ)</span>'
+        + '<p class="hint">Nhập bởi ' + esc(a.created_by) + ' lúc ' + fmtStamp(a.created_at)
+        + ' — số nhập <b>' + money(a.amount) + '</b>' + (a.status !== 'approved' ? '. Hiện tại: ' + (AR_STATUS[a.status] || '') : '') + '</p>'
+        + '<label class="fld"><span>Số tiền tính vào công nợ (đ)</span>'
         + '<input type="text" inputmode="decimal" id="rv_amt" value="'
         + moneyPlain(a.status === 'approved' ? a.approved_amount : a.amount) + '"></label>'
         + '<label class="fld"><span>Ghi chú gửi nhân viên (tùy chọn)</span>'
@@ -2365,7 +2377,7 @@ function reviewDlg(aid, nested){
         });
         return;
       }
-      toast({ approved: 'Đã duyệt ' + money(amt) + '.', rejected: 'Đã từ chối phát sinh.',
+      toast({ approved: 'Đã lưu ' + money(amt) + '.', rejected: 'Đã từ chối phát sinh.',
               pending: 'Đã đưa về chờ duyệt.' }[decision], 'ok');
     }).catch(fail);
   }
