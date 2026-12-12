@@ -336,12 +336,13 @@ function dqBaoGia(f, cfg, c){
     '<tr><td class="b">Quy mô:</td><td>' + quyMo + '</td></tr></table>' +
     '<p class="r i sm" style="margin:4pt 0 2pt">Đơn vị tính: đồng</p>' + dqBangTien(c) +
     '<p class="i sm" style="margin-top:4pt">Bằng chữ: ' + (c.tong ? dqDocSo(c.tong) + ' đồng' : dqP('', '…')) +
-    '. Giá trên chưa bao gồm thuế VAT; diện tích tạm tính, thanh toán theo diện tích thực tế trên hồ sơ thiết kế.</p>';
+    '. Giá trên chưa bao gồm thuế VAT; diện tích tạm tính, thanh toán theo diện tích thực tế trên hồ sơ thiết kế. ' +
+    '<b>Báo giá có hiệu lực ' + dq2(cfg.hieu_luc) + ' ngày kể từ ngày lập.</b></p>';
   var hs = (c.goi && c.goi.hoso || []).slice();
   if (f.dutoan) hs.push('Dự toán công trình');
   var khoi = function(t, lines){
-    return '<p class="b navy" style="margin:10pt 0 2pt">' + t + '</p>' + lines.map(function(l){
-      return '<p class="g sm">• ' + l + '</p>';
+    return '<p class="b navy" style="margin:8pt 0 1pt">' + t + '</p>' + lines.map(function(l){
+      return '<p class="g sm" style="margin-bottom:1pt;text-align:left">• ' + l + '</p>';
     }).join('');
   };
   h += khoi('1. HỒ SƠ BÀN GIAO', [esc(hs.join('; ')) + '.', '02 bộ bản in khổ A3 có ký tên, đóng dấu + 01 bộ file PDF.']);
@@ -349,13 +350,14 @@ function dqBaoGia(f, cfg, c){
     'Phương án mặt bằng: ' + dq2(cfg.tg_mb) + ' ngày; phối cảnh 3D: ' + dq2(cfg.tg_3d) + ' ngày sau khi chốt mặt bằng.',
     'Hồ sơ thiết kế thi công: ' + dq2(cfg.tg_tc) + ' ngày sau khi chốt phương án kiến trúc.',
     'Chỉnh sửa phương án mặt bằng, phối cảnh tối đa 03 lần không tính phí.']);
-  h += khoi('3. THANH TOÁN', [
-    'Đợt 1: tạm ứng khoảng ' + esc(f.tamung || cfg.tam_ung) + '% giá trị khi ký hợp đồng.',
-    'Đợt 2: thanh toán phần còn lại khi bàn giao hồ sơ thiết kế thi công.',
-    'Chuyển khoản: STK ' + esc(dqTk(f, cfg)) + '.']);
-  h += khoi('4. HIỆU LỰC BÁO GIÁ', ['Báo giá có hiệu lực ' + dq2(cfg.hieu_luc) + ' ngày kể từ ngày lập.']);
-  h += '<table class="ky"><tr><td></td><td><p class="c b">NGƯỜI LẬP BÁO GIÁ</p><p class="c i sm">' + esc(ct.chuc_vu) +
-    '</p><div style="height:60pt"></div><p class="c b">' + esc((ct.hoc_vi ? ct.hoc_vi + ' ' : '') + ct.dai_dien) + '</p></td></tr></table>';
+  // mục 3 nằm cột trái, chữ ký cột phải -> báo giá gọn 1 trang (cả khi mở bằng Word)
+  h += '<table class="ky" style="margin-top:0"><tr><td style="width:62%;vertical-align:top">' +
+    khoi('3. THANH TOÁN', [
+      'Đợt 1: tạm ứng khoảng ' + esc(f.tamung || cfg.tam_ung) + '% giá trị khi ký hợp đồng.',
+      'Đợt 2: thanh toán phần còn lại khi bàn giao hồ sơ thiết kế thi công.',
+      'Chuyển khoản: STK ' + esc(dqTk(f, cfg)) + '.']) +
+    '</td><td style="width:38%;vertical-align:top"><p class="c b" style="margin-top:8pt">NGƯỜI LẬP BÁO GIÁ</p><p class="c i sm">' + esc(ct.chuc_vu) +
+    '</p><div style="height:54pt"></div><p class="c b">' + esc((ct.hoc_vi ? ct.hoc_vi + ' ' : '') + ct.dai_dien) + '</p></td></tr></table>';
   return h;
 }
 /** Tài khoản nhận tiền: tích 'tài khoản công ty' thì dùng TK công ty, không thì TK cá nhân. */
@@ -581,17 +583,80 @@ function dqPrint(){
   setTimeout(function(){ window.print(); setTimeout(function(){ if (document.body.classList.contains('dq-printing')) done(); }, 1500); }, 50);
 }
 
-/** File .doc (Word mở được, sửa tiếp được). */
+/** Word không hiểu CSS lồng nhau (.vb p…) -> dựng văn bản ẩn, đọc định dạng đã tính rồi ghi thẳng vào từng thẻ. */
+function dqInline(html, lh){
+  var host = document.createElement('div');
+  host.className = 'vb';
+  host.style.cssText = 'position:absolute;left:-99999px;top:0;width:640px';
+  host.innerHTML = html.replace(/<h4 class="dieu">/g, '<p class="dieu">').replace(/<\/h4>/g, '</p>')
+    .replace(/<div style="height:(\d+)pt"><\/div>/g, function(m, h){   // chỗ ký: Word bỏ div rỗng -> dòng trống
+      return new Array(Math.max(2, Math.round(h / 18)) + 1).join('<p>&nbsp;</p>');
+    });
+  document.body.appendChild(host);
+  var pt = function(px){ return (Math.round(parseFloat(px) * 0.75 * 10) / 10) + 'pt'; };
+  var isClr = function(c){ return c && c !== 'transparent' && !/rgba\(0, 0, 0, 0\)/.test(c); };
+  var hex = function(c){   // Word không đọc rgb(...) -> #RRGGBB
+    var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c || '');
+    return m ? '#' + [m[1], m[2], m[3]].map(function(x){ return ('0' + (+x).toString(16)).slice(-2); }).join('').toUpperCase() : c;
+  };
+  var jobs = [];   // đọc hết định dạng trước, gắn sau (xoá class sớm thì ô bảng con mất kiểu)
+  host.querySelectorAll('*').forEach(function(el){
+    var cs = getComputedStyle(el), tag = el.tagName, st = [];
+    var keepW = /width:\s*[\d.]+%/.exec(el.getAttribute('style') || '');
+    var keepH = /height:\s*[\d.]+pt/.exec(el.getAttribute('style') || '');
+    if (tag !== 'BR' && tag !== 'TABLE' && tag !== 'TBODY' && tag !== 'THEAD' && tag !== 'TR') {
+      st.push("font-family:'Times New Roman',serif", 'font-size:' + pt(cs.fontSize),
+        'font-weight:' + (parseInt(cs.fontWeight, 10) >= 600 ? 'bold' : 'normal'), 'font-style:' + cs.fontStyle);
+      if (cs.color && cs.color !== 'rgb(0, 0, 0)') st.push('color:' + hex(cs.color));
+    }
+    if (tag === 'P' || tag === 'DIV' || tag === 'TD' || tag === 'TH') {
+      st.push('text-align:' + (cs.textAlign === 'start' ? 'left' : cs.textAlign));
+      if (tag === 'P') {
+        st.push('margin:' + pt(cs.marginTop) + ' ' + pt(cs.marginRight) + ' ' + pt(cs.marginBottom) + ' ' + pt(cs.marginLeft),
+          'text-indent:' + pt(cs.textIndent), 'line-height:' + (lh || '120%'));
+      }
+      if (tag === 'TD' || tag === 'TH') {
+        st.push('padding:' + pt(cs.paddingTop) + ' ' + pt(cs.paddingRight) + ' ' + pt(cs.paddingBottom) + ' ' + pt(cs.paddingLeft),
+          'vertical-align:' + cs.verticalAlign);
+        ['Top','Right','Bottom','Left'].forEach(function(s){
+          var w = parseFloat(cs['border' + s + 'Width']);
+          st.push('border-' + s.toLowerCase() + ':' + (w ? 'solid ' + hex(cs['border' + s + 'Color']) + ' .75pt' : 'none'));
+        });
+      }
+      if (tag === 'DIV' && parseFloat(cs.borderBottomWidth)) st.push('border-bottom:solid ' + hex(cs.borderBottomColor) + ' 1.5pt', 'padding-bottom:4pt');
+      if (isClr(cs.backgroundColor) && !el.classList.contains('ph')) st.push('background:' + hex(cs.backgroundColor));
+    }
+    if (tag === 'TABLE') st.push('border-collapse:collapse', 'width:100%');
+    if (keepW) st.push(keepW[0]);
+    if (keepH) st.push(keepH[0]);
+    jobs.push([el, st.join(';')]);
+  });
+  jobs.forEach(function(j){
+    var el = j[0];
+    el.setAttribute('style', j[1]);
+    el.removeAttribute('class');
+    if (el.tagName === 'TABLE') { el.setAttribute('width', '100%'); el.setAttribute('cellspacing', '0'); el.setAttribute('cellpadding', '0'); }
+  });
+  var out = host.innerHTML;
+  host.remove();
+  return out;
+}
+
+/** File .doc (Word mở được, sửa tiếp được): A4, lề 2–1,8–2–2,5 cm, Times New Roman 13. */
 function dqWord(){
   var b = dqBuild();
-  var css = document.getElementById('dqDocCss') ? document.getElementById('dqDocCss').textContent : '';
+  var bg = DQ.tab === 'bg';   // báo giá: lề hẹp hơn để gọn 1 trang
+  var body = dqInline(b.html, bg ? '112%' : '120%');
   var html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" ' +
     'xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>' + esc(dqFileName(b.f)) + '</title>' +
-    '<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->' +
-    '<style>@page WordSection1{size:21cm 29.7cm;margin:2cm 1.8cm 2cm 2.5cm}div.WordSection1{page:WordSection1}' +
-    css + '.ph{background:none}</style></head><body><div class="WordSection1 vb">' +
-    b.html.replace(/<div class="pb"><\/div>/g, '<br clear="all" style="page-break-before:always">') + '</div></body></html>';
-  var blob = new Blob(['﻿', html], { type: 'application/msword' });
+    '<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->' +
+    '<style>@page WordSection1{size:21.0cm 29.7cm;margin:' + (bg ? '1.2cm 1.5cm 1.0cm 2.0cm' : '2.0cm 1.8cm 2.0cm 2.5cm') + ';mso-header-margin:1.0cm;mso-footer-margin:1.0cm;mso-paper-source:0}' +
+    'div.WordSection1{page:WordSection1}' +
+    "p.MsoNormal,li.MsoNormal,div.MsoNormal,p,td,th{font-family:'Times New Roman',serif;font-size:13.0pt}" +
+    "body{font-family:'Times New Roman',serif;font-size:13.0pt}</style></head><body lang=\"VI\">" +
+    '<div class="WordSection1">' + body +
+    '<p style="font-size:1pt;line-height:1pt;margin:0">&nbsp;</p></div></body></html>';   // Word luôn thêm 1 đoạn sau bảng cuối -> cho thật nhỏ để khỏi sang trang trắng
+  var blob = new Blob(['\ufeff', html], { type: 'application/msword' });
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = dqFileName(b.f) + '.doc';
