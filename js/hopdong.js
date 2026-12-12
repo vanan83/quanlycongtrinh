@@ -2,7 +2,7 @@
    Một form nhập (chủ nhà, công trình, gói…) -> 3 văn bản: Báo giá, HĐ thiết kế, HĐ giám sát phần thô.
    Bảng giá gói + thông tin công ty lưu ở settings.doc_cfg (JSON, chỉ quản trị). Bản nháp form lưu trên máy. */
 
-var DQ = { tab: 'bg', ready: false };
+var DQ = { tab: 'bg', ready: false, cur: null, dirty: false };   // cur = { id, kind } văn bản đã lưu đang mở
 
 var DQ_DEFAULT = {
   noi: 'Đà Nẵng',
@@ -96,6 +96,8 @@ function dqForm(){
     if (!el) return;
     f[k] = el.type === 'checkbox' ? el.checked : String(el.value || '').trim();
   });
+  var pj = document.getElementById('dq_proj');
+  f.proj = pj ? pj.value : '';
   f.extra = [];
   document.querySelectorAll('#dqExtra .dqx').forEach(function(r){
     var t = r.querySelector('.x_ten').value.trim(), m = r.querySelector('.x_tien').value.trim();
@@ -105,7 +107,10 @@ function dqForm(){
 }
 
 function dqSaveDraft(){
-  try { localStorage.setItem('pva_doc_form', JSON.stringify(dqForm())); } catch (e) {}
+  try {
+    localStorage.setItem('pva_doc_form', JSON.stringify(dqForm()));
+    localStorage.setItem('pva_doc_cur', DQ.cur ? JSON.stringify(DQ.cur) : '');
+  } catch (e) {}
 }
 
 function dqLoadDraft(){
@@ -170,12 +175,16 @@ function renderDocs(){
     if (!d.tamung) d.tamung = String(cfg.tam_ung);
     if (!d.noiky) d.noiky = cfg.noi;
     dqFillForm(d);
-    page.addEventListener('input', function(e){
-      if (e.target.closest('.dqform')) { dqSaveDraft(); dqRender(); }
-    });
-    page.addEventListener('change', function(e){
-      if (e.target.closest('.dqform')) { dqSaveDraft(); dqRender(); }
-    });
+    try { DQ.cur = JSON.parse(localStorage.getItem('pva_doc_cur') || 'null'); } catch (e) { DQ.cur = null; }
+    if (DQ.cur && !(DB.docs || []).some(function(x){ return String(x.id) === String(DQ.cur.id); })) DQ.cur = null;
+    if (DQ.cur) DQ.tab = DQ.cur.kind;
+    var onEdit = function(e){
+      if (!e.target.closest('.dqform')) return;
+      DQ.dirty = true;
+      dqSaveDraft(); dqRender();
+    };
+    page.addEventListener('input', onEdit);
+    page.addEventListener('change', onEdit);
     window.addEventListener('resize', dqFit);
     DQ.ready = true;
   } else if (cur) sel.value = cur;
@@ -184,6 +193,13 @@ function renderDocs(){
 }
 
 function dqTab(t){
+  if (DQ.cur && DQ.cur.kind !== t) {   // đang mở văn bản loại khác -> thành văn bản mới, số tự đánh lại
+    DQ.cur = null;
+    var so = document.getElementById('dq_so');
+    if (so) so.value = '';
+    DQ.dirty = true;
+    dqSaveDraft();
+  }
   DQ.tab = t;
   document.querySelectorAll('#dqTabs button').forEach(function(b){
     b.classList.toggle('on', b.dataset.t === t);
@@ -216,7 +232,9 @@ function dqFromProject(){
 }
 
 function dqClear(){
-  confirmDlg('Xóa thông tin đã nhập?', 'Xóa hết các ô (giữ bảng giá gói).', function(){
+  confirmDlg('Lập văn bản mới?', 'Xóa hết các ô để lập mới (giữ bảng giá gói).'
+    + (DQ.dirty ? '<br><b style="color:#B42318">Có thay đổi chưa lưu sẽ mất</b> — muốn giữ thì bấm Hủy rồi 💾 Lưu.'
+                : (DQ.cur ? '<br>Văn bản đang mở vẫn còn trong 📂 Đã lập.' : '')), function(){
     closeDlg();
     var cfg = dqCfg();
     try { localStorage.removeItem('pva_doc_form'); } catch (e) {}
@@ -225,6 +243,7 @@ function dqClear(){
     });
     dqFillForm({ extra: [], ngay: TODAY, gs_phi: moneyPlain(cfg.gs_phi), tamung: String(cfg.tam_ung), noiky: cfg.noi });
     document.getElementById('dq_proj').value = '';
+    DQ.cur = null; DQ.dirty = false;
     dqSaveDraft();
     dqRender();
   });
@@ -547,6 +566,7 @@ function dqRender(){
   } else {
     tot.innerHTML = b.c.tong ? 'Tổng: <b>' + moneyPlain(b.c.tong) + ' đ</b> <span class="muted">· ' + esc(dqDocSo(b.c.tong)) + ' đồng</span>' : '';
   }
+  dqStatus();
   dqFit();
 }
 
@@ -801,3 +821,168 @@ function dqCfgSave(cfg){
     toast('Đã lưu bảng giá & thông tin.', 'ok');
   }).catch(fail);
 }
+
+
+/* ------------------------------------------------------------ lưu / mở văn bản đã lập */
+var DQ_KIND = { bg: 'Báo giá', tk: 'HĐ thiết kế', gs: 'HĐ giám sát' };
+var DQ_KIND_CHIP = { bg: 'amber', tk: 'green', gs: 'gs' };
+
+/** Số tự đánh tiếp theo của loại `kind` trong năm của ngày lập (giống máy chủ). */
+function dqNextSo(kind, ngay){
+  var y = String(ngay || TODAY).slice(0, 4), max = 0;
+  (DB.docs || []).forEach(function(d){
+    if (d.kind !== kind || String(d.ngay || '').slice(0, 4) !== y) return;
+    if (DQ.cur && String(d.id) === String(DQ.cur.id)) return;
+    var n = parseInt(d.so, 10);
+    if (n > max) max = n;
+  });
+  return ('0' + (max + 1)).slice(-Math.max(2, String(max + 1).length));
+}
+
+function dqStatus(){
+  var el = document.getElementById('dqState'), so = document.getElementById('dq_so');
+  var f = { ngay: (document.getElementById('dq_ngay') || {}).value };
+  if (so) so.placeholder = 'Để trống = tự đánh ' + dqNextSo(DQ.tab, f.ngay);
+  if (!el) return;
+  var d = DQ.cur && (DB.docs || []).filter(function(x){ return String(x.id) === String(DQ.cur.id); })[0];
+  if (d) {
+    el.className = 'dqstate ' + (DQ.dirty ? 'chua' : 'ok');
+    el.innerHTML = '📄 ' + DQ_KIND[d.kind] + ' số <b>' + esc(d.so) + '/' + String(d.ngay || '').slice(0, 4) + '</b> · '
+      + (DQ.dirty ? 'có thay đổi chưa lưu' : 'đã lưu ' + esc(String(d.updated_at || '').slice(11)) + ' ' + vn(String(d.updated_at || '').slice(0, 10)));
+  } else {
+    el.className = 'dqstate chua';
+    el.innerHTML = '✳️ ' + DQ_KIND[DQ.tab] + ' mới · chưa lưu';
+  }
+}
+
+/** Lưu lên máy chủ. Trả về Promise. silent = tự lưu khi in / tải Word / chép tin nhắn. */
+function dqSave(silent){
+  var b = dqBuild(), f = b.f;
+  if (!f.ten && !f.ct) {
+    if (!silent) toast('Hãy nhập tên chủ nhà hoặc tên công trình trước khi lưu.', 'err');
+    return Promise.resolve(null);
+  }
+  var kind = DQ.tab;
+  var rec = {
+    id: DQ.cur && DQ.cur.kind === kind ? DQ.cur.id : '',
+    kind: kind, so: f.so, ngay: f.ngay || TODAY, khach: f.ten, ct: f.ct,
+    tong: kind === 'gs' ? dqTien(f.gs_phi) : b.c.tong,
+    data: JSON.stringify(f),
+  };
+  return call('apiSaveDoc', [rec]).then(function(r){
+    document.getElementById('dq_so').value = r.so;
+    DQ.cur = { id: r.id, kind: kind };
+    DQ.dirty = false;
+    var row = { id: r.id, kind: kind, so: r.so, ngay: rec.ngay, khach: rec.khach, ct: rec.ct, tong: rec.tong,
+                updated_by: ME && ME.name, updated_at: r.updated_at };
+    DB.docs = (DB.docs || []).filter(function(x){ return String(x.id) !== String(r.id); });
+    DB.docs.unshift(row);
+    dqSaveDraft();
+    dqRender();
+    toast((silent ? 'Đã tự lưu ' : 'Đã lưu ') + DQ_KIND[kind].toLowerCase() + ' số ' + r.so + '/' + rec.ngay.slice(0, 4) + '.', 'ok');
+    return r;
+  }).catch(function(e){ fail(e); return null; });
+}
+
+/** Trước khi in / tải: chưa có số -> lưu trước để văn bản in ra có số; có số rồi -> xuất ngay, lưu nền. */
+function dqAutoSave(then){
+  var f = dqForm();
+  var need = DQ.dirty || !DQ.cur || DQ.cur.kind !== DQ.tab;
+  if (!need || (!f.ten && !f.ct)) return then();
+  if (!f.so) return dqSave(true).then(function(){ then(); });
+  then();
+  dqSave(true);
+}
+
+function dqNew(){ dqClear(); }
+
+function dqList(){
+  openDlg({
+    wide: true,
+    title: '📂 Báo giá & hợp đồng đã lập',
+    body: '<div class="toolbar" style="margin:0 0 10px">'
+        + '<input type="text" class="grow" id="dql_q" placeholder="Tìm chủ nhà, công trình, số…" oninput="dqListRender()">'
+        + '<select id="dql_k" style="width:auto" onchange="dqListRender()"><option value="">Tất cả</option>'
+        + '<option value="bg">Báo giá</option><option value="tk">HĐ thiết kế</option><option value="gs">HĐ giám sát</option></select></div>'
+        + '<div class="tablewrap"><table class="dqlist"><thead><tr><th>Loại · Số</th><th class="mid h-m">Ngày lập</th><th>Chủ nhà / Công trình</th>'
+        + '<th class="num h-m">Tổng</th><th class="mid h-m">Cập nhật</th><th></th></tr></thead><tbody id="dql_body"></tbody></table></div>',
+    buttons: [{ label: 'Đóng', act: closeDlg }],
+  });
+  dqListRender();
+  setTimeout(function(){ var q = document.getElementById('dql_q'); if (q && window.innerWidth > 700) q.focus(); }, 60);
+}
+
+function dqListRender(){
+  var body = document.getElementById('dql_body');
+  if (!body) return;
+  var q = (document.getElementById('dql_q').value || '').trim().toLowerCase();
+  var k = document.getElementById('dql_k').value;
+  var rows = (DB.docs || []).filter(function(d){
+    if (k && d.kind !== k) return false;
+    return !q || (d.so + ' ' + d.khach + ' ' + d.ct).toLowerCase().indexOf(q) >= 0;
+  });
+  body.innerHTML = rows.length ? rows.map(function(d){
+    var on = DQ.cur && String(DQ.cur.id) === String(d.id);
+    return '<tr' + (on ? ' class="sel"' : '') + ' ondblclick="dqOpen(' + d.id + ')">'
+      + '<td><span class="chip ' + (DQ_KIND_CHIP[d.kind] || '') + '">' + DQ_KIND[d.kind] + '</span><br><b>Số ' + esc(d.so) + '/' + String(d.ngay || '').slice(0, 4) + '</b><span class="s-m hint"><br>' + vn(d.ngay) + '</span></td>'
+      + '<td class="mid h-m">' + vn(d.ngay) + '</td>'
+      + '<td><b>' + esc(d.khach || '—') + '</b><br><span class="hint">' + esc(d.ct || '') + '</span>'
+      + (num(d.tong) ? '<span class="s-m"><br><b>' + moneyPlain(d.tong) + ' đ' + (d.kind === 'gs' ? '/tháng' : '') + '</b></span>' : '') + '</td>'
+      + '<td class="num h-m">' + (num(d.tong) ? moneyPlain(d.tong) + (d.kind === 'gs' ? '<br><span class="hint">đ/tháng</span>' : '') : '—') + '</td>'
+      + '<td class="mid h-m" style="font-size:12px">' + esc(d.updated_by || '') + '<br>' + vn(String(d.updated_at || '').slice(0, 10)) + '</td>'
+      + '<td class="mid dql-act">'
+      + '<button class="btn sm primary" onclick="dqOpen(' + d.id + ')">Mở</button> '
+      + '<button class="btn sm" title="Lấy làm mẫu cho văn bản mới (số mới)" onclick="dqOpen(' + d.id + ',true)">⧉<span class="h-m"> Sao chép</span></button> '
+      + '<button class="btn sm ghost" style="color:#D64545" title="Xoá" onclick="dqDel(' + d.id + ')">✕</button></td></tr>';
+  }).join('') : '<tr><td colspan="6" class="empty">' + ((DB.docs || []).length ? 'Không có văn bản nào khớp.'
+      : 'Chưa lưu văn bản nào. Lập xong bấm 💾 Lưu (in / tải Word cũng tự lưu).') + '</td></tr>';
+}
+
+/** Mở văn bản đã lưu để sửa. copy = true: lấy làm mẫu, thành văn bản mới (số tự đánh). */
+function dqOpen(id, copy){
+  call('apiGetDoc', [id]).then(function(d){
+    var f = {};
+    try { f = JSON.parse(d.data || '{}') || {}; } catch (e) {}
+    document.querySelectorAll('#page-docs .dqform input, #page-docs .dqform textarea').forEach(function(el){
+      if (el.type === 'checkbox') el.checked = false; else el.value = '';
+    });
+    dqFillForm(f);
+    var pj = document.getElementById('dq_proj');
+    if (pj) pj.value = f.proj || '';
+    if (copy) {
+      document.getElementById('dq_so').value = '';
+      document.getElementById('dq_ngay').value = TODAY;
+      DQ.cur = null; DQ.dirty = true;
+    } else {
+      DQ.cur = { id: d.id, kind: d.kind }; DQ.dirty = false;
+    }
+    DQ.tab = d.kind;
+    closeDlg();
+    dqSaveDraft();
+    dqTab(d.kind);
+    toast(copy ? 'Đã chép thành ' + DQ_KIND[d.kind].toLowerCase() + ' mới — sửa thông tin rồi lưu.'
+               : 'Đã mở ' + DQ_KIND[d.kind].toLowerCase() + ' số ' + d.so + '.', 'ok');
+  }).catch(fail);
+}
+
+function dqDel(id){
+  var d = (DB.docs || []).filter(function(x){ return String(x.id) === String(id); })[0];
+  if (!d) return;
+  confirmDlg('Xoá văn bản?', 'Xoá hẳn ' + DQ_KIND[d.kind].toLowerCase() + ' số <b>' + esc(d.so) + '</b> — ' + esc(d.khach || d.ct || '') + '?', function(){
+    call('apiDeleteDoc', [id]).then(function(){
+      closeDlg();
+      DB.docs = (DB.docs || []).filter(function(x){ return String(x.id) !== String(id); });
+      if (DQ.cur && String(DQ.cur.id) === String(id)) { DQ.cur = null; DQ.dirty = true; dqSaveDraft(); }
+      dqListRender(); dqRender();
+      toast('Đã xoá.', 'ok');
+    }).catch(fail);
+  }, 'danger', true);
+}
+
+// In / tải Word / chép tin nhắn: tự lưu văn bản để luôn có bản lưu đúng cái đã gửi khách
+(function(){
+  var p = dqPrint, w = dqWord, z = dqZalo;
+  dqPrint = function(){ dqAutoSave(p); };
+  dqWord = function(){ dqAutoSave(w); };
+  dqZalo = function(){ z(); dqAutoSave(function(){}); };   // chép ngay (trình duyệt chỉ cho chép liền sau khi bấm)
+})();

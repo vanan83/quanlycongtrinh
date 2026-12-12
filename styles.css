@@ -924,3 +924,21 @@ details.hs-sect[open] > summary h4::after{content:' ▾'}
 .dvn-txt.empty{color:#A0AEC0}
 .dvn-txt.off{color:var(--muted)}
 .dvn-in{cursor:pointer}
+
+/* Báo giá & Hợp đồng: trạng thái lưu + danh sách đã lập */
+.dqstate{font-size:13px;padding:6px 10px;border-radius:8px;background:#EEF3FA;color:var(--ink)}
+.dqstate.ok{background:#E3F6EA;color:#17633A}
+.dqstate.chua{background:#FFF4D6;color:#7A5200}
+table.dqlist td{vertical-align:middle}
+table.dqlist tr.sel td{background:#EAF3FF}
+table.dqlist .chip{white-space:nowrap}
+.chip.gs{background:#DDEBFF;color:#1554A6}
+table.dqlist .s-m{display:none}
+.dql-act{white-space:nowrap}
+@media (max-width:700px){
+  table.dqlist .h-m{display:none}
+  table.dqlist .s-m{display:inline}
+  table.dqlist th,table.dqlist td{padding:8px 6px}
+  .dql-act{white-space:normal}
+  .dql-act .btn{display:block;width:100%;margin:3px 0}
+}

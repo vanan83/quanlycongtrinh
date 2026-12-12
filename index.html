@@ -434,6 +434,7 @@
         <div><h1>Báo giá &amp; Hợp đồng</h1>
           <p>Nhập một lần → báo giá, hợp đồng thiết kế, hợp đồng giám sát. In / lưu PDF / tải Word / chép tin nhắn Zalo</p></div>
         <div class="grow"></div>
+        <button class="btn primary" onclick="dqList()">📂 Đã lập</button>
         <button class="btn" onclick="dqCfgDlg()">⚙ Bảng giá gói &amp; thông tin</button>
       </div>
       <div class="dqwrap">
@@ -447,7 +448,7 @@
             <div style="display:flex;gap:6px"><select id="dq_proj" style="flex:1;min-width:0"></select>
               <button type="button" class="btn sm" onclick="dqFromProject()">Lấy</button></div></label>
           <div class="grid2">
-            <label class="fld"><span>Số</span><input type="text" id="dq_so" placeholder="VD: 05"></label>
+            <label class="fld"><span>Số</span><input type="text" id="dq_so" inputmode="numeric" placeholder="Để trống = tự đánh"></label>
             <label class="fld"><span>Ngày lập</span><input type="date" id="dq_ngay"></label>
           </div>
           <h4 class="dqh">Chủ nhà</h4>
@@ -490,9 +491,15 @@
             <label class="fld"><span>Nhà thầu thi công</span><input type="text" id="dq_nhathau"></label>
           </div>
           <label class="fld" data-for="tk gs"><span>Nơi ký hợp đồng</span><input type="text" id="dq_noiky"></label>
-          <button type="button" class="btn sm ghost" onclick="dqClear()">🗑 Xóa thông tin đã nhập</button>
+          <button type="button" class="btn sm ghost" onclick="dqNew()">🗑 Xóa thông tin, lập mới</button>
         </div>
         <div class="dqright">
+          <div class="dqbar">
+            <div id="dqState" class="dqstate"></div>
+            <div class="grow"></div>
+            <button class="btn" onclick="dqNew()">＋ Lập mới</button>
+            <button class="btn success" onclick="dqSave()">💾 Lưu</button>
+          </div>
           <div class="dqbar">
             <div id="dqTotal" class="dqtotal"></div>
             <div class="grow"></div>
