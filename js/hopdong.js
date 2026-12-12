@@ -290,13 +290,15 @@ function dqChuKy(trai, phai, tenTrai, tenPhai, dauTrai, dauPhai){
   };
   return '<table class="ky"><tr>' + o(trai, tenTrai, dauTrai) + o(phai, tenPhai, dauPhai) + '</tr></table>';
 }
+/** 'Ông Nguyễn Văn A' -> 'NGUYỄN VĂN A' (đã có chữ Ông/Bà ở trước hoặc ở chữ ký thì khỏi lặp). */
+function dqTenHoa(t){ return String(t || '').replace(/^\s*(ông|bà|anh|chị)\s+/i, '').toUpperCase(); }
 function dqSoHd(f, kh){
   var n = dqNgay(f.ngay);
   return 'Số: ' + dqP(f.so, '…') + '/' + (n ? n.y : dqP('', '…')) + '/' + kh;
 }
 function dqBenA(f, label){
   return '<p class="b" style="margin-top:4pt">' + label + '</p>' +
-    '<p class="in">Ông/Bà: <b>' + dqP(f.ten ? f.ten.toUpperCase() : '') + '</b></p>' +
+    '<p class="in">Ông/Bà: <b>' + dqP(dqTenHoa(f.ten)) + '</b></p>' +
     '<p class="in">CCCD số: ' + dqP(f.cccd) + '&nbsp;&nbsp; cấp ngày: ' + dqP(f.cccd_ngay, '……') +
     '&nbsp;&nbsp; tại: ' + dqP(f.cccd_noi) + '</p>' +
     '<p class="in">Địa chỉ: ' + dqP(f.diachi) + '</p>' +
@@ -431,7 +433,7 @@ function dqHdThietKe(f, cfg, c){
     dqG('Tranh chấp được giải quyết bằng thương lượng, hòa giải; không thành thì đưa ra Tòa án nhân dân có thẩm quyền giải quyết.');
   h += dqDieu(11, 'Điều khoản chung') +
     dqPara('Các bên cam kết thực hiện đúng các điều khoản của hợp đồng. Mọi thông báo, sửa đổi, bổ sung phải lập thành văn bản hoặc phụ lục hợp đồng. Hợp đồng có hiệu lực kể từ ngày ký, hết hiệu lực khi hai bên hoàn thành nghĩa vụ và thanh lý hợp đồng. Hợp đồng lập thành 02 bản có giá trị pháp lý như nhau, mỗi bên giữ 01 bản.') +
-    dqChuKy('ĐẠI DIỆN BÊN A', 'ĐẠI DIỆN BÊN B', dqP(f.ten ? f.ten.toUpperCase() : ''), esc(ct.dai_dien), false, true);
+    dqChuKy('ĐẠI DIỆN BÊN A', 'ĐẠI DIỆN BÊN B', dqP(dqTenHoa(f.ten)), esc(ct.dai_dien), false, true);
   return h;
 }
 
@@ -520,22 +522,7 @@ function dqHdGiamSat(f, cfg){
     dqPara('Các bên ưu tiên thương lượng, hòa giải. Trường hợp không thương lượng được, tranh chấp được giải quyết tại Tòa án nhân dân có thẩm quyền theo quy định của pháp luật.');
   h += dqDieu(10, 'Điều khoản chung') +
     dqPara('Hai bên cam kết thực hiện đúng các điều khoản của hợp đồng. Mọi sửa đổi, bổ sung phải được hai bên thống nhất bằng phụ lục hợp đồng. Hợp đồng có hiệu lực kể từ ngày ký, được lập thành 02 bản có giá trị pháp lý như nhau, mỗi bên giữ 01 bản.') +
-    dqChuKy('ĐẠI DIỆN BÊN A', 'ĐẠI DIỆN BÊN B', dqP(f.ten ? f.ten.toUpperCase() : ''), esc(cn.ten), false, false);
-  // Phụ lục: biên bản kiểm tra
-  var blank = '';
-  for (var i = 1; i <= 6; i++) blank += '<tr><td class="c">' + i + '</td><td></td><td></td><td></td><td></td></tr>';
-  h += '<div class="pb"></div><p class="c b" style="margin:0">PHỤ LỤC 01 – MẪU BIÊN BẢN KIỂM TRA TRƯỚC KHI ĐỔ BÊ TÔNG</p>' +
-    '<p class="c i" style="margin:0 0 10pt">(Kèm theo Hợp đồng ' + dqSoHd(f, 'HĐGS').replace('Số: ', 'số ') + ')</p>' +
-    '<p>Công trình: ' + dqP(f.ct) + '&nbsp;&nbsp;&nbsp;&nbsp; Địa điểm: ' + dqP(f.dd) + '</p>' +
-    '<p>Hạng mục kiểm tra: ……………………………………………… (trước khi đổ bê tông)</p>' +
-    '<p>Thời gian: …… giờ, ngày …/…/……</p>' +
-    '<p>Thành phần: Bên A: ' + dqP(f.ten) + '; Bên B (TVGS): ' + esc(cn.ten) + '; Nhà thầu: ' + dqP(f.nhathau) + '</p>' +
-    '<table class="t"><thead><tr><th style="width:7%">TT</th><th>Nội dung kiểm tra</th><th style="width:19%">Theo thiết kế</th>' +
-    '<th style="width:19%">Thực tế</th><th style="width:16%">Đạt / Không đạt</th></tr></thead><tbody class="tall">' + blank + '</tbody></table>' +
-    '<p style="margin-top:8pt">Ý kiến, yêu cầu sửa chữa: ………………………………………………………………………</p>' +
-    '<p>……………………………………………………………………………………………………</p>' +
-    '<p>Kết luận: ☐ Đạt – đồng ý cho đổ bê tông &nbsp;&nbsp;&nbsp; ☐ Không đạt – sửa chữa và kiểm tra lại</p>' +
-    '<table class="ky"><tr><td><p class="c b">BÊN A</p></td><td><p class="c b">TƯ VẤN GIÁM SÁT</p></td><td><p class="c b">NHÀ THẦU</p></td></tr></table>';
+    dqChuKy('ĐẠI DIỆN BÊN A', 'ĐẠI DIỆN BÊN B', dqP(dqTenHoa(f.ten)), esc(cn.ten), false, false);
   return h;
 }
 
