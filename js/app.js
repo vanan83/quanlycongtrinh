@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.12-16';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.12-17';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -2148,18 +2148,12 @@ function arisingEditDlg(p, a){
           }).then(function(r){
             renderArBox();
             if (document.getElementById('pj_amount')) pjRecalc();
-            toast(r && r.back ? 'Đã sửa — phát sinh quay về chờ quản lý duyệt lại.' : 'Đã sửa phát sinh.', 'ok');
+            toast('Đã sửa phát sinh.', 'ok');
           }).catch(fail);
         } },
     ],
   });
   setTimeout(function(){ document.getElementById('ps_amt').focus(); }, 60);
-}
-
-/** Nút "± Phát sinh" trên thanh công cụ: thêm phát sinh cho công trình đang chọn. */
-function arisingForSelected(tableId){
-  var id = selected(tableId, 'Công trình');
-  if (id) arisingDlg(id);
 }
 
 function wkDelArising(aid){
