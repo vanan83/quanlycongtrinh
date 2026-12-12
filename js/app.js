@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.12-21';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.12-22';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -2645,6 +2645,53 @@ function renderPayroll(){
       + '<td class="num">' + (T.xfer ? (T.back < 0 ? '−' : '') + moneyPlain(Math.abs(T.back)) : '') + '</td>'
       + '<td class="num">' + (T.ins ? moneyPlain(T.ins) : '') + '</td>'
       + '<td class="num cost"><b style="font-size:15px">' + money(T.cost) + '</b></td><td></td></tr>' : '';
+  prRenderCards(T.cost);
+}
+
+/** Khoản thu của tháng đang xem = các lần thu tiền công trình (tạm ứng / thanh toán) có ngày trong tháng đó. */
+function prIncome(month){
+  return (DB.advances || []).filter(function(a){ return String(a.advance_date || '').slice(0, 7) === month; });
+}
+
+/** 3 ô trên bảng lương: Thu công trình − Chi lương (Tổng chi) = Chênh lệch, theo tháng đang xem. */
+function prRenderCards(chi){
+  var box = document.getElementById('prCards');
+  if (!box) return;
+  var list = prIncome(PR.month);
+  var thu = list.reduce(function(s, a){ return s + num(a.amount); }, 0);
+  var cl = thu - chi;
+  var cur = PR.month === String(TODAY).slice(0, 7);
+  box.innerHTML =
+      '<div class="card green" style="cursor:pointer" onclick="prIncomeDlg()" title="Bấm để xem từng khoản thu">'
+    + '<div class="t">Thu công trình ' + esc(monthLabel(PR.month).toLowerCase()) + '</div><div class="v">' + money(thu) + '</div>'
+    + '<div class="s">' + list.length + ' lần thu' + (cur ? ' · tính đến hôm nay' : '') + ' — bấm để xem</div></div>'
+    + '<div class="card red"><div class="t">Chi lương (tổng chi)</div><div class="v">' + money(chi) + '</div>'
+    + '<div class="s">Thực nhận + bảo hiểm</div></div>'
+    + '<div class="card ' + (cl >= 0 ? 'blue' : 'red') + '"><div class="t">Chênh lệch thu − chi</div>'
+    + '<div class="v">' + (cl < 0 ? '−' : '+') + money(Math.abs(cl)) + '</div>'
+    + '<div class="s">' + (cl >= 0 ? 'Thu đủ trả lương, còn dư' : 'Thu chưa đủ trả lương') + '</div></div>';
+}
+
+function prIncomeDlg(){
+  var list = prIncome(PR.month).slice().sort(function(a, b){ return String(a.advance_date).localeCompare(String(b.advance_date)); });
+  var tot = 0;
+  var rows = list.map(function(a, i){
+    tot += num(a.amount);
+    var p = (DB.projects || []).filter(function(x){ return String(x.id) === String(a.project_id); })[0] || {};
+    return '<tr><td class="stt">' + (i + 1) + '</td><td class="mid">' + vn(a.advance_date) + '</td>'
+      + '<td><b>' + esc(p.name || '(công trình đã xoá)') + '</b><br><span class="hint">' + esc(partnerName(p.partner_id) || '') + '</span></td>'
+      + '<td>' + esc(a.note || '') + '</td><td class="num"><b>' + moneyPlain(a.amount) + '</b></td></tr>';
+  }).join('');
+  openDlg({
+    wide: true,
+    title: '💰 Thu công trình — ' + esc(monthLabel(PR.month)),
+    body: '<div class="tablewrap"><table><thead><tr><th class="stt">#</th><th class="mid">Ngày</th><th>Công trình</th><th>Ghi chú</th>'
+        + '<th class="num">Số tiền</th></tr></thead><tbody>'
+        + (rows || '<tr><td colspan="5" class="empty">Tháng này chưa thu khoản nào.</td></tr>') + '</tbody>'
+        + (rows ? '<tfoot><tr><td></td><td></td><td><b>TỔNG</b></td><td></td><td class="num"><b>' + money(tot) + '</b></td></tr></tfoot>' : '')
+        + '</table></div>',
+    buttons: [{ label: 'Đóng', act: closeDlg }],
+  });
 }
 
 function salaryDlg(uid){
