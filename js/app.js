@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.12-12';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.12-13';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -1132,7 +1132,7 @@ function projectDlg(p){
       + '<input type="text" inputmode="decimal" id="pj_arising" oninput="pjRecalc()" value="'
       + (num(p.arising_fee) ? moneyPlain(p.arising_fee) : '') + '"></label>'
       + '</div>'
-      + '<button class="btn sm" onclick="pjOpenFloors()" id="pj_floorBtn">⌗ Tính diện tích theo tầng</button>'
+      + '<button class="btn sm primary" onclick="pjOpenFloors()" id="pj_floorBtn">⌗ Tính diện tích theo tầng</button>'
       + '<div class="sumline"><span>Thành tiền:</span> <b id="pj_amount" style="color:#0878E8">0 đ</b>'
       + '<span id="pj_formula" class="hint" style="margin:0"></span></div>'
       + '</div>'
@@ -1967,7 +1967,7 @@ function workDlg(id){
       + '<select id="wk_partner">' + partnerOptions(p.partner_id) + '</select></label>'
       + '<div><label class="fld"><span>Tổng diện tích sàn (m²)</span>'
       + '<input type="text" inputmode="decimal" id="pj_area" value="' + (num(p.area) ? dienTichVn(p.area) : '') + '"></label>'
-      + '<button class="btn sm" onclick="pjOpenFloors()" id="pj_floorBtn" style="margin:-4px 0 6px"></button></div>'
+      + '<button class="btn sm primary" onclick="pjOpenFloors()" id="pj_floorBtn" style="margin:-4px 0 6px"></button></div>'
       + '<label class="fld"><span>Tình trạng</span>'
       + '<input type="text" id="wk_status" list="wk_statusList"' + STATUS_EVT + ' value="' + esc(statusOf(p.status)) + '">'
       + statusDatalist() + '</label>'
