@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.12-18';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.12-19';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -2557,8 +2557,32 @@ function autoRates(base){
 function prRow(r){
   var ot = num(r.ot_count) * num(r.ot_rate), off = num(r.off_count) * num(r.off_rate);
   var total = Math.round(num(r.base_salary) + ot - off);
-  var xf = num(r.transfer);
-  return { ot: ot, off: off, total: total, xfer: xf, back: xf ? xf - total : 0 };
+  var xf = num(r.transfer), ins = num(r.insurance), back = xf ? xf - total : 0;
+  // Chênh lệch = tiền nhân viên gửi lại (nhận về) − tiền bảo hiểm công ty đóng (chi ra)
+  return { ot: ot, off: off, total: total, xfer: xf, back: back, ins: ins, diff: back - ins,
+           hasDiff: !!(xf || ins) };
+}
+
+/** Ô Chênh lệch: dương = nhận về nhiều hơn tiền bảo hiểm, âm = công ty bù thêm. */
+function prDiffCell(c){
+  if (!c.hasDiff) return '—';
+  if (!c.diff) return '<span class="chip green">Hoà</span>';
+  return c.diff > 0 ? '<b class="diff-pos">+' + moneyPlain(c.diff) + '</b>'
+                    : '<b class="diff-neg" title="Gửi lại ít hơn tiền bảo hiểm — công ty bù thêm">−' + moneyPlain(-c.diff) + '</b>';
+}
+
+/** Gõ "Bảo hiểm" rồi Enter / rời ô: lưu ngay. Xoá trắng = lấy lại theo tháng trước. */
+function prSaveIns(uid, el){
+  var r = PR.data.rows.filter(function(x){ return String(x.uid) === String(uid); })[0];
+  if (!r) return;
+  var raw = el.value.trim(), v = raw === '' ? '' : docTien(raw);
+  if (raw !== '' && !r.ins_auto && num(v) === num(r.insurance)) { el.value = moneyPlain(v); return; }
+  el.disabled = true;
+  call('apiSavePayTransfer', [PR.month, uid, raw === '' ? '' : String(num(v)), 'insurance']).then(function(){
+    return loadPayroll();
+  }).then(function(){
+    toast(raw === '' ? 'Đã bỏ số bảo hiểm tháng này của ' + r.name + '.' : 'Đã lưu bảo hiểm cho ' + r.name + '.', 'ok');
+  }).catch(function(e){ el.disabled = false; fail(e); });
 }
 
 /** Ô "Gửi lại" = Tiền chuyển − Thực nhận (âm = chuyển còn thiếu). */
@@ -2592,11 +2616,12 @@ function renderPayroll(){
   var btn = document.getElementById('prLockBtn');
   btn.textContent = d.locked ? '🔓 Mở chốt' : '🔒 Chốt lương tháng';
   btn.className = 'btn ' + (d.locked ? '' : 'primary');
-  var T = { base: 0, otn: 0, ot: 0, offn: 0, off: 0, total: 0, xfer: 0, back: 0 };
+  var T = { base: 0, otn: 0, ot: 0, offn: 0, off: 0, total: 0, xfer: 0, back: 0, ins: 0, diff: 0, hasDiff: false };
   document.querySelector('#tblPayroll tbody').innerHTML = d.rows.length ? d.rows.map(function(r, i){
     var c = prRow(r);
     T.base += num(r.base_salary); T.otn += num(r.ot_count); T.ot += c.ot;
     T.offn += num(r.off_count); T.off += c.off; T.total += c.total; T.xfer += c.xfer; T.back += c.back;
+    T.ins += c.ins; T.diff += c.diff; T.hasDiff = T.hasDiff || c.hasDiff;
     return '<tr><td class="stt">' + (i + 1) + '</td><td><b>' + esc(r.name) + '</b></td>'
       + '<td class="num">' + moneyPlain(r.base_salary) + '</td>'
       + '<td class="num">' + (num(r.ot_count) || '—') + '</td>'
@@ -2612,16 +2637,23 @@ function renderPayroll(){
       + (c.xfer ? moneyPlain(c.xfer) : '') + '" onchange="prSaveXfer(' + r.uid + ', this)"'
       + ' onkeydown="if(event.key===\'Enter\')this.blur()"></td>'
       + '<td class="num">' + prBackCell(c) + '</td>'
+      + '<td class="num ins"><input type="text" inputmode="decimal" class="xferin insin' + (r.ins_auto ? ' auto' : '') + '" placeholder="Nhập…"'
+      + (r.ins_auto ? ' title="Lấy theo tháng trước — gõ số khác nếu tháng này đổi"' : '') + ' value="'
+      + (r.insurance !== '' && r.insurance !== null && r.insurance !== undefined ? moneyPlain(num(r.insurance)) : '') + '" onchange="prSaveIns(' + r.uid + ', this)"'
+      + ' onkeydown="if(event.key===\'Enter\')this.blur()"></td>'
+      + '<td class="num">' + prDiffCell(c) + '</td>'
       + '<td class="mid" style="white-space:nowrap">'
       + '<button class="btn sm cpy" onclick="prCopyMsg(' + r.uid + ')" title="Sao chép tin nhắn gửi nhân viên">📋 Copy</button> '
       + (d.locked ? '' : '<button class="btn sm" onclick="salaryDlg(' + r.uid + ')">Mức lương</button>') + '</td></tr>';
-  }).join('') : '<tr><td colspan="13" class="empty">Chưa có tài khoản nhân viên. Tạo ở Thiết lập › Tài khoản nhân viên.</td></tr>';
+  }).join('') : '<tr><td colspan="15" class="empty">Chưa có tài khoản nhân viên. Tạo ở Thiết lập › Tài khoản nhân viên.</td></tr>';
   document.querySelector('#tblPayroll tfoot').innerHTML = d.rows.length
     ? '<tr><td></td><td><b>TỔNG CỘNG</b></td><td class="num">' + moneyPlain(T.base) + '</td><td class="num">' + T.otn + '</td><td></td>'
       + '<td class="num">' + moneyPlain(T.ot) + '</td><td class="num">' + T.offn + '</td><td></td>'
       + '<td class="num">' + moneyPlain(T.off) + '</td><td class="num"><b>' + money(T.total) + '</b></td>'
       + '<td class="num">' + (T.xfer ? moneyPlain(T.xfer) : '') + '</td>'
-      + '<td class="num">' + (T.xfer ? (T.back < 0 ? '−' : '') + moneyPlain(Math.abs(T.back)) : '') + '</td><td></td></tr>' : '';
+      + '<td class="num">' + (T.xfer ? (T.back < 0 ? '−' : '') + moneyPlain(Math.abs(T.back)) : '') + '</td>'
+      + '<td class="num">' + (T.ins ? moneyPlain(T.ins) : '') + '</td>'
+      + '<td class="num">' + (T.hasDiff ? prDiffCell(T) : '') + '</td><td></td></tr>' : '';
 }
 
 function salaryDlg(uid){
@@ -2712,11 +2744,11 @@ function prCopy(){
   var d = PR.data;
   if (!d || !d.rows.length) return toast('Chưa có dữ liệu.', 'err');
   var head = ['STT', 'Nhân viên', 'Lương cơ bản', 'Tăng ca (buổi)', 'Mức TC/buổi', 'Tiền tăng ca',
-              'OFF (buổi)', 'Mức trừ/buổi', 'Trừ OFF', 'Thực nhận', 'Tiền chuyển', 'Gửi lại'];
+              'OFF (buổi)', 'Mức trừ/buổi', 'Trừ OFF', 'Thực nhận', 'Tiền chuyển', 'Gửi lại', 'Bảo hiểm', 'Chênh lệch'];
   var lines = [monthLabel(PR.month) + (d.locked ? ' (đã chốt)' : ''), head.join('\t')].concat(d.rows.map(function(r, i){
     var c = prRow(r);
     return [i + 1, r.name, num(r.base_salary), num(r.ot_count), num(r.ot_rate), c.ot,
-            num(r.off_count), num(r.off_rate), c.off, c.total, c.xfer || '', c.xfer ? c.back : ''].join('\t');
+            num(r.off_count), num(r.off_rate), c.off, c.total, c.xfer || '', c.xfer ? c.back : '', c.ins || '', c.hasDiff ? c.diff : ''].join('\t');
   }));
   copyText(lines.join('\n'), 'Đã sao chép bảng lương — dán vào Excel bằng Ctrl+V.');
 }

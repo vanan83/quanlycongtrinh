@@ -942,3 +942,14 @@ table.dqlist .s-m{display:none}
   .dql-act{white-space:normal}
   .dql-act .btn{display:block;width:100%;margin:3px 0}
 }
+
+/* Bảng lương: bảo hiểm + chênh lệch */
+#tblPayroll td.ins{background:#EEF6FF}
+#tblPayroll thead th.ins{background:linear-gradient(180deg,#3B8BEB,#1F6FD1)}
+.insin{border-color:#B9D4F5}
+.insin:focus{border-color:#1F6FD1;box-shadow:0 0 0 3px rgba(31,111,209,.18)}
+.insin.auto{font-style:italic;color:#5B6B82;font-weight:600}
+.diff-pos{color:#0F7A47}
+.diff-neg{color:#C2303B}
+#tblPayroll td.xfer,#tblPayroll td.ins{min-width:148px}
+#tblPayroll .xferin{width:132px;min-width:132px}
