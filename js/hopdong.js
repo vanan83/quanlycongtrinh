@@ -7,7 +7,7 @@ var DQ = { tab: 'bg', ready: false };
 var DQ_DEFAULT = {
   noi: 'Đà Nẵng',
   // Thông tin công ty / cá nhân KHÔNG ghi ở đây (repo công khai): lấy từ máy chủ (settings.doc_cfg, chỉ quản trị đọc)
-  cty: { ten: '', viet_tat: '', dai_dien: '', chuc_vu: 'Giám đốc', hoc_vi: '', dia_chi: '', dt: '', email: '', mst: '', tk: '', gpkd: '' },
+  cty: { ten: '', viet_tat: '', dai_dien: '', chuc_vu: 'Giám đốc', hoc_vi: '', dia_chi: '', dt: '', email: '', mst: '', tk: '', tk_cty: '', gpkd: '' },
   cn: { ten: '', dia_chi: '', dt: '', tk: '', cccd: '', cccd_ngay: '', cccd_noi: '', cchn: '' },
   goi: [
     { ma: 'Gói 1', ten: 'Gói 1 – Thiết kế kiến trúc, kết cấu, điện nước và nội thất', gia: 220000,
@@ -87,7 +87,7 @@ function dqDocSo(n){
 
 /* ------------------------------------------------------------ form */
 var DQ_FIELDS = ['so','ngay','ten','dt','cccd','cccd_ngay','cccd_noi','diachi','ct','dd','tang','dtich',
-  'goi','dutoan','giam','tamung','gs_phi','gs_batdau','gs_thang','gpxd','tkdv','nhathau','noiky'];
+  'goi','dutoan','giam','tkcty','tamung','gs_phi','gs_batdau','gs_thang','gpxd','tkdv','nhathau','noiky'];
 
 function dqForm(){
   var f = {};
@@ -352,12 +352,14 @@ function dqBaoGia(f, cfg, c){
   h += khoi('3. THANH TOÁN', [
     'Đợt 1: tạm ứng khoảng ' + esc(f.tamung || cfg.tam_ung) + '% giá trị khi ký hợp đồng.',
     'Đợt 2: thanh toán phần còn lại khi bàn giao hồ sơ thiết kế thi công.',
-    'Chuyển khoản: STK ' + esc(ct.tk) + '.']);
+    'Chuyển khoản: STK ' + esc(dqTk(f, cfg)) + '.']);
   h += khoi('4. HIỆU LỰC BÁO GIÁ', ['Báo giá có hiệu lực ' + dq2(cfg.hieu_luc) + ' ngày kể từ ngày lập.']);
   h += '<table class="ky"><tr><td></td><td><p class="c b">NGƯỜI LẬP BÁO GIÁ</p><p class="c i sm">' + esc(ct.chuc_vu) +
     '</p><div style="height:60pt"></div><p class="c b">' + esc((ct.hoc_vi ? ct.hoc_vi + ' ' : '') + ct.dai_dien) + '</p></td></tr></table>';
   return h;
 }
+/** Tài khoản nhận tiền: tích 'tài khoản công ty' thì dùng TK công ty, không thì TK cá nhân. */
+function dqTk(f, cfg){ return f.tkcty && cfg.cty.tk_cty ? cfg.cty.tk_cty : cfg.cty.tk; }
 function dq2(n){ n = String(n || ''); return n.length === 1 ? '0' + n : n; }
 
 function dqHdThietKe(f, cfg, c){
@@ -376,7 +378,7 @@ function dqHdThietKe(f, cfg, c){
     '<p class="in">Địa chỉ: ' + esc(ct.dia_chi) + '</p>' +
     '<p class="in">Điện thoại: ' + esc(ct.dt) + '&nbsp;&nbsp;&nbsp; Email: ' + esc(ct.email) + '</p>' +
     '<p class="in">Mã số thuế: ' + esc(ct.mst) + '</p>' +
-    '<p class="in">Tài khoản: ' + esc(ct.tk) + '</p>' +
+    '<p class="in">Tài khoản: ' + esc(dqTk(f, cfg)) + '</p>' +
     (ct.gpkd ? '<p class="in i sm">' + esc(ct.gpkd) + '.</p>' : '') +
     '<p style="margin-top:4pt">Hai bên thống nhất ký kết hợp đồng tư vấn thiết kế xây dựng với các điều khoản sau:</p>';
   var hs = (c.goi && c.goi.hoso || []).slice();
@@ -664,7 +666,8 @@ function dqCfgDlg(){
     '<label class="fld"><span>Email</span>' + inp('cf_em', c.cty.email) + '</label>' +
     '<label class="fld" style="grid-column:1/-1"><span>Địa chỉ</span>' + inp('cf_dc', c.cty.dia_chi) + '</label>' +
     '<label class="fld"><span>Điện thoại</span>' + inp('cf_dt', c.cty.dt) + '</label>' +
-    '<label class="fld"><span>Tài khoản</span>' + inp('cf_tk', c.cty.tk) + '</label>' +
+    '<label class="fld" style="grid-column:1/-1"><span>Tài khoản cá nhân (mặc định)</span>' + inp('cf_tk', c.cty.tk) + '</label>' +
+    '<label class="fld" style="grid-column:1/-1"><span>Tài khoản công ty (khi tích “Dùng tài khoản công ty”)</span>' + inp('cf_tkcty', c.cty.tk_cty) + '</label>' +
     '<label class="fld" style="grid-column:1/-1"><span>Giấy đăng ký kinh doanh</span>' + inp('cf_gp', c.cty.gpkd) + '</label>' +
     '</div>' +
     '<h4>Cá nhân (HĐ giám sát – Bên B)</h4><div class="grid2">' +
@@ -715,7 +718,7 @@ function dqCfgRead(){
     noi: v('cf_noi') || 'Đà Nẵng', goi: goi, dutoan_gia: dqTien(v('cf_dutoan')), tam_ung: docSo(v('cf_tamung')),
     gs_phi: dqTien(v('cf_gsphi')), hieu_luc: docSo(v('cf_hl')), tg_mb: docSo(v('cf_mb')), tg_3d: docSo(v('cf_3d')), tg_tc: docSo(v('cf_tc')),
     cty: { ten: v('cf_ten'), viet_tat: v('cf_vt'), mst: v('cf_mst'), dai_dien: v('cf_dd'), chuc_vu: v('cf_cv'), hoc_vi: v('cf_hv'),
-      email: v('cf_em'), dia_chi: v('cf_dc'), dt: v('cf_dt'), tk: v('cf_tk'), gpkd: v('cf_gp') },
+      email: v('cf_em'), dia_chi: v('cf_dc'), dt: v('cf_dt'), tk: v('cf_tk'), tk_cty: v('cf_tkcty'), gpkd: v('cf_gp') },
     cn: { ten: v('cn_ten'), dt: v('cn_dt'), cccd: v('cn_cccd'), cccd_ngay: v('cn_ngay'), cccd_noi: v('cn_noi'), cchn: v('cn_cchn'),
       dia_chi: v('cn_dc'), tk: v('cn_tk') },
   };
