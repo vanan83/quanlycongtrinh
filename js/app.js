@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.19-2';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.19-3';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -1734,10 +1734,42 @@ function openLocal(id){
   copyText(path, 'Đã chép đường dẫn. Mở Explorer (Win+E), bấm Ctrl+L, dán Ctrl+V, Enter.');
 }
 
+/** Dán nhầm đường dẫn sâu hơn (…\Work 2027\1. Thiet ke\01. Nhà A) -> cắt về thư mục gốc. */
+function trimLocalRoot(v){
+  v = String(v || '').trim().replace(/^"+|"+$/g, '').trim();
+  var cats = {};
+  ((DB && DB.projects) || []).forEach(function(p){ if (p.category) cats[String(p.category).toLowerCase()] = true; });
+  var parts = v.split(/([\\\/])/);          // giữ cả dấu phân cách để ghép lại y nguyên
+  for (var i = 2; i < parts.length; i += 2){
+    if (cats[parts[i].trim().toLowerCase()]){ v = parts.slice(0, i - 1).join(''); break; }
+  }
+  return v.length > 3 ? v.replace(/[\\\/]+$/, '') : v;
+}
+/** Dòng tình trạng + gợi ý đường dẫn theo tên thư mục gốc đang dùng trên Drive. */
+function renderLocalState(){
+  var root = localRoot(), name = (DB.settings || {}).drive_root_name || '';
+  document.getElementById('lc_root').value = root;
+  document.getElementById('lc_mode').value = localMode();
+  document.getElementById('lc_root').placeholder = 'VD: G:\\My Drive\\' + (name || 'Cong trinh 2026');
+  document.getElementById('lc_state').innerHTML = root
+    ? '<span class="chip green">✔ Đã lưu trên máy này</span>'
+    : '<span class="chip amber">⚠️ Máy này chưa lưu đường dẫn</span>'
+      + (name ? '<span class="hint">Chọn đúng ổ Google Drive trên máy:</span>'
+          + ['G', 'H', 'I'].map(function(d){
+              var p = d + ':\\My Drive\\' + name;
+              return '<button type="button" class="btn sm" data-p="' + esc(p) + '" onclick="pickLocal(this.dataset.p)">' + esc(p) + '</button>';
+            }).join('') : '');
+}
+function pickLocal(p){ document.getElementById('lc_root').value = p; saveLocal(); }
+
 function saveLocal(){
-  var root = document.getElementById('lc_root').value.trim().replace(/^"|"$/g, '');
+  var root = trimLocalRoot(document.getElementById('lc_root').value);
+  var mode = document.getElementById('lc_mode').value;
+  if (root === localRoot() && mode === localMode() && root) { renderLocalState(); return toast('Đã lưu thư mục cho máy này.', 'ok'); }
   lsSet('local_root', root);
-  lsSet('local_mode', document.getElementById('lc_mode').value);
+  lsSet('local_mode', mode);
+  if (localRoot() !== root) return toast('Trình duyệt trên máy này đang chặn lưu dữ liệu nên không nhớ được đường dẫn.', 'err');
+  renderLocalState();
   renderWork();
   toast(root ? 'Đã lưu thư mục cho máy này.' : 'Đã xóa thư mục của máy này.', 'ok');
 }
@@ -3150,8 +3182,7 @@ function renderSettings(){
   document.getElementById('stTitle').textContent = isAdmin() ? 'Thiết lập' : 'Tài khoản';
   document.getElementById('stSub').textContent = isAdmin()
     ? 'Tài khoản, nhân viên, thư mục Drive, sao lưu và dữ liệu' : 'Đổi mật khẩu đăng nhập';
-  document.getElementById('lc_root').value = localRoot();
-  document.getElementById('lc_mode').value = localMode();
+  renderLocalState();
   document.getElementById('st_me').innerHTML ='Đang đăng nhập: <b>' + esc(ME.name) + '</b> ('
     + esc(ME.username) + ') — ' + esc(ME.title);
   document.getElementById('st_drive').value = s.drive_root_id
