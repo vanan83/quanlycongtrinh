@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.12-23';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.19-1';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -997,20 +997,31 @@ function openProject(id){
   if (p) projectDlg(p);
 }
 
-function delProject(){
-  var id = selected('tblProjects', 'Công trình');
+/** Không truyền pid: xóa dòng đang chọn ở trang Công trình. Có pid: nút 🗑 Xóa ở trang Công việc. */
+function delProject(pid){
+  if (!isAdmin()) return;
+  var id = pid || selected('tblProjects', 'Công trình');
   if (!id) return;
   var p = DB.projects.filter(function(x){ return String(x.id) === String(id); })[0];
-  var nAdv = advancesOf(id).length;
+  if (!p) return;
+  var adv = advancesOf(id), nAdv = adv.length;
+  var m = metricsMap()[String(id)] || { remain: 0 };
+  var paid = adv.reduce(function(s, a){ return s + num(a.amount); }, 0);
+  var money = [];
+  if (paid) money.push('đã thu <b>' + moneyPlain(paid) + ' đ</b>');
+  if (m.remain > 0) money.push('còn phải thu <b>' + moneyPlain(m.remain) + ' đ</b>');
   confirmDlg('Xóa công trình', 'Xóa công trình <b>' + esc(p.name) + '</b>?<br>'
     + '<span class="hint">Xóa luôn ' + nAdv + ' lần tạm ứng, các phát sinh và bảng tính diện tích của công trình này. '
     + 'Không hoàn tác được.'
+    + (money.length ? '<br><b style="color:var(--red)">⚠️ Công trình này có tiền:</b> ' + money.join(', ')
+        + ' — xóa thì các số này mất khỏi Công nợ và khoản thu.' : '')
     + (p.drive_id && p.folder_state !== 'missing'
         ? '<br><b>Thư mục Drive của công trình vẫn còn — lần đồng bộ sau sẽ tạo lại công trình (trống). '
           + 'Muốn bỏ hẳn thì xóa thư mục trên Drive.</b>' : '')
     + '</span>', function(){
       call('apiDeleteProject', [id]).then(function(){
         closeDlg(); SEL.tblProjects = null;
+        if (String(SEL.tblWork) === String(id)) SEL.tblWork = null;
         return reloadAll();
       }).then(function(){ toast('Đã xóa công trình.', 'ok'); }).catch(fail);
     });
@@ -1850,7 +1861,10 @@ function renderWork(){
       + ' onclick="pick(\'tblWork\',' + r.id + ',event)" ondblclick="workDlg(' + r.id + ')">'
       + '<td class="stt">' + (r.ord === null || r.ord === undefined ? '' : r.ord) + '</td>'
       + '<td><b>' + esc(r.name) + '</b>' + (r.permit === '1' ? ' <span class="chip blue" title="Có xin phép xây dựng">XPXD</span>' : '')
-      + (gone ? ' <span class="chip red">thư mục đã xóa</span>' : '') + '</td>'
+      + (gone ? ' <span class="chip red">thư mục đã xóa</span>'
+          + (isAdmin() ? ' <button class="btn sm danger" title="Xóa hẳn công trình này khỏi phần mềm"'
+              + ' onclick="event.stopPropagation();delProject(' + r.id + ')" ondblclick="event.stopPropagation()">🗑 Xóa</button>' : '')
+        : '') + '</td>'
       + '<td class="mid">' + partner + '</td>'
       + '<td class="mid">' + recvCell(r) + '</td>'
       + '<td class="num">' + (num(r.area) ? '<b>' + dienTichVn(r.area) + '</b>'
