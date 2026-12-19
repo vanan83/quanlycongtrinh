@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.19-1';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.19-2';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -299,6 +299,7 @@ function boot(fresh){
     if (fresh || !isAdmin()) { if (isAdmin()) go('dashboard'); else openWorkTab(WK_CAT); }
     var act = document.querySelector('.navbtn.active .lb');
     if (act) document.getElementById('tbTitle').textContent = act.textContent;
+    satCheck(false);
   }).catch(function(e){
     document.getElementById('splash').classList.add('off');
     // Không để trang trắng: quay về màn đăng nhập kèm lời báo lỗi máy chủ
@@ -1896,6 +1897,49 @@ function daysSince(iso){
 /** Công trình đã xong / đã gửi bản vẽ thì không cần đếm ngày gấp nữa. */
 /** Đã xong (theo tình trạng) mà chưa có diện tích -> cần nhắc nhân viên nhập để tính tiền. */
 function doneNoArea(r){ return isDoneStatus(r.status) && !(num(r.area) > 0); }
+/* ---------- Sáng thứ 7: mở phần mềm là tự hiện danh sách công trình chưa nhập diện tích */
+var SAT_SHOWN = '';    // ngày đã hiện (mỗi lần mở phần mềm hiện một lần)
+var SAT_BACK = null;   // công trình mở từ danh sách nhắc -> lưu xong quay lại danh sách
+function satMorning(d){ return d.getDay() === 6 && d.getHours() < 12; }
+function noAreaList(){
+  return workRows().filter(function(r){ return !(num(r.area) > 0) && r.folder_state !== 'missing'; })
+    .sort(function(a, b){   // đã xong mà chưa nhập lên đầu, rồi tới hồ sơ nhận lâu nhất
+      var x = doneNoArea(a) ? 0 : 1, y = doneNoArea(b) ? 0 : 1;
+      return x - y || (daysSince(b.create_date) || 0) - (daysSince(a.create_date) || 0);
+    });
+}
+/** again = phần mềm đang mở sẵn từ trước, vừa quay lại cửa sổ -> tải số liệu mới rồi mới nhắc. */
+function satCheck(again){
+  var now = new Date(), key = now.toDateString();
+  if (!satMorning(now) || SAT_SHOWN === key || !ME) return;
+  if (document.querySelector('.mask.on')) return;          // đang mở cửa sổ nhập: không chen ngang
+  SAT_SHOWN = key;
+  if (!again) return satDlg();
+  reloadAll().then(function(){
+    if (!document.querySelector('.mask.on')) satDlg(); else SAT_SHOWN = '';
+  }).catch(function(){ SAT_SHOWN = ''; });                 // mất mạng: lần sau nhắc lại
+}
+document.addEventListener('visibilitychange', function(){
+  if (!document.hidden && document.getElementById('app').classList.contains('ready')) satCheck(true);
+});
+function satDlg(){
+  var list = noAreaList();
+  if (!list.length) return;
+  openDlg({
+    title: '📐 Thứ 7 — kiểm tra diện tích',
+    body: '<p style="margin:0 0 10px">Còn <b>' + list.length + ' công trình chưa nhập diện tích</b>. Bấm vào từng dòng để nhập:</p>'
+      + '<div class="satlist">' + list.map(function(r){
+          var sub = [r.partner_name || (r.partner_hint ? r.partner_hint + '?' : ''), r.category ? catName(r.category) : '',
+                     r.create_date ? 'nhận ' + vn(r.create_date) : ''].filter(String).map(esc).join(' · ');
+          return '<button type="button" class="satrow" onclick="satOpen(' + r.id + ')"><span class="satname"><b>' + esc(r.name) + '</b>'
+            + '<small>' + sub + '</small></span>'
+            + (doneNoArea(r) ? '<span class="chip red">⚠️ Đã xong</span>' : statusChip(r.status)) + '</button>';
+        }).join('') + '</div>',
+    buttons: [{ label: 'Để sau', act: closeDlg }],
+  });
+}
+function satOpen(id){ closeDlg(); SAT_BACK = id; workDlg(id); }
+
 function wkShowDoneNoArea(){
   var f = document.getElementById('wkFilter');
   f.value = f.value === 'donenoarea' ? '' : 'donenoarea';
@@ -2198,7 +2242,12 @@ function wkSave(){
   call('apiSaveWork', [rec]).then(function(){
     closeDlg();
     return reloadAll();
-  }).then(function(){ toast('Đã lưu.', 'ok'); }).catch(fail);
+  }).then(function(){
+    toast('Đã lưu.', 'ok');
+    var back = SAT_BACK !== null && String(SAT_BACK) === String(rec.id);
+    SAT_BACK = null;
+    if (back && !document.querySelector('.mask.on')) satDlg();   // mở từ danh sách nhắc thứ 7: hiện tiếp các nhà còn lại
+  }).catch(fail);
 }
 
 /* ==================================================== LỊCH SỬ SỬA */

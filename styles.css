@@ -957,3 +957,12 @@ table.dqlist .s-m{display:none}
 #tblPayroll thead th.cost{background:linear-gradient(180deg,#E5484D,#C2303B)}
 .cfbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:-4px 0 12px;font-size:13.5px;color:var(--navy)}
 .cfbar select{padding:6px 10px}
+
+/* Danh sách nhắc thứ 7: công trình chưa nhập diện tích */
+.satlist{max-height:56vh;overflow:auto;border:1px solid #DCE5F0;border-radius:10px}
+.satrow{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-bottom:1px solid #E8EEF6;background:#fff;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.satrow:last-child{border-bottom:0}
+.satrow:hover{background:#EAF3FF}
+.satname{flex:1;min-width:0}
+.satname small{display:block;margin-top:2px;color:var(--muted);font-size:12px}
+.satrow .chip{white-space:nowrap}
