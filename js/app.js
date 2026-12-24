@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.19-3';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.24-1';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -1160,7 +1160,9 @@ function projectDlg(p){
           + '<button class="btn sm primary" style="margin-top:10px" onclick="arisingDlg(PD.id)">± Thêm phát sinh</button></div>'
         : '<p class="hint">Lưu công trình trước, sau đó mở lại để thêm phát sinh.</p>')
 
-      + '<label class="fld" style="margin-top:14px"><span>Ghi chú</span>'
+      + '<label class="fld" style="margin-top:14px"><span>📋 Yêu cầu của đối tác</span>'
+      + '<textarea id="pj_request" rows="3">' + esc(p.request || '') + '</textarea></label>'
+      + '<label class="fld" style="margin-top:14px"><span>📝 Ghi chú phát sinh (báo khách)</span>'
       + '<textarea id="pj_note">' + esc(p.note) + '</textarea></label>'
       + (p.id ? historyBox(p.id) : ''),
     buttons: [
@@ -1458,6 +1460,7 @@ function pjSave(){
     area: v.area, unit_price: v.unit_price, factor: v.factor,
     permit_fee: v.permit_fee, arising_fee: v.arising_fee, fixed_fee: v.fixed_fee,
     note: document.getElementById('pj_note').value,
+    request: document.getElementById('pj_request').value,
     category: document.getElementById('pj_cat').value,
     permit: document.getElementById('pj_permit_on').checked,
     status: document.getElementById('pj_status').value,
@@ -1837,7 +1840,7 @@ function renderWork(){
     if (flt === 'nopartner' && r.partner_id) return false;
     if (flt === 'missing' && r.folder_state !== 'missing') return false;
     if (!kw) return true;
-    return [r.name, r.partner_name, r.partner_hint, r.note, statusOf(r.status)].some(function(v){
+    return [r.name, r.partner_name, r.partner_hint, r.note, r.request, statusOf(r.status)].some(function(v){
       return String(v || '').toLowerCase().indexOf(kw) >= 0;
     });
   });
@@ -1893,7 +1896,7 @@ function renderWork(){
     html += '<tr class="' + (gone ? 'gone' : '') + '" data-id="' + r.id + '"'
       + ' onclick="pick(\'tblWork\',' + r.id + ',event)" ondblclick="workDlg(' + r.id + ')">'
       + '<td class="stt">' + (r.ord === null || r.ord === undefined ? '' : r.ord) + '</td>'
-      + '<td><b>' + esc(r.name) + '</b>' + (r.permit === '1' ? ' <span class="chip blue" title="Có xin phép xây dựng">XPXD</span>' : '')
+      + '<td><b>' + esc(r.name) + '</b>' + (r.request ? ' <span title="Yêu cầu của đối tác: ' + esc(r.request) + '">📋</span>' : '') + (r.permit === '1' ? ' <span class="chip blue" title="Có xin phép xây dựng">XPXD</span>' : '')
       + (gone ? ' <span class="chip red">thư mục đã xóa</span>'
           + (isAdmin() ? ' <button class="btn sm danger" title="Xóa hẳn công trình này khỏi phần mềm"'
               + ' onclick="event.stopPropagation();delProject(' + r.id + ')" ondblclick="event.stopPropagation()">🗑 Xóa</button>' : '')
@@ -2073,7 +2076,10 @@ function workDlg(id){
       + ' <span><b>Có xin phép xây dựng</b><small>' + (isAdmin()
           ? 'Tự cộng phí xin phép của đối tác vào công nợ' + (partnerPermit(p.partner_id) ? ' (' + money(partnerPermit(p.partner_id)) + ')' : '')
           : 'Tích nếu công trình có làm hồ sơ xin phép xây dựng') + '</small></span></label>'
-      + '<label class="fld" style="margin:4px 0 0"><span>Ghi chú</span>'
+      + '<label class="fld" style="margin:4px 0 0"><span>📋 Yêu cầu của đối tác</span>'
+      + '<textarea id="wk_request" rows="3" placeholder="VD: Móng băng 2 phương; bên trái là nhà 3 tầng; tầng 1 để ô tô…">'
+      + esc(p.request || '') + '</textarea></label>'
+      + '<label class="fld" style="margin:4px 0 0"><span>📝 Ghi chú phát sinh (báo khách)</span>'
       + '<textarea id="wk_note" placeholder="VD: Cải tạo (tính 40% diện tích), nâng thêm 2 tầng…">'
       + esc(p.note) + '</textarea></label></div>')
       + (PD.reports ? '<div class="sect rp-sect"><h4>Số báo cáo thẩm tra</h4><div id="rp_box"></div>'
@@ -2266,6 +2272,8 @@ function wkSave(){
   var pm = document.getElementById('wk_permit'), nt = document.getElementById('wk_note');
   if (pm) rec.permit = pm.checked;      // Thẩm tra không có 2 ô này
   if (nt) rec.note = nt.value;
+  var rq = document.getElementById('wk_request');
+  if (rq) rec.request = rq.value;
   if (PD.reports) rec.reports = PD.reports;
   var dv = document.getElementById('wk_deliver');
   if (dv) rec.deliver_date = dv.value;
