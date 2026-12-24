@@ -966,3 +966,8 @@ table.dqlist .s-m{display:none}
 .satname{flex:1;min-width:0}
 .satname small{display:block;margin-top:2px;color:var(--muted);font-size:12px}
 .satrow .chip{white-space:nowrap}
+
+/* Ô "Yêu cầu của đối tác": nền vàng nhẹ cho dễ thấy */
+#wk_request, #pj_request { background: #FFF8DB; border-color: #F0D78C; color: #4A3B10; }
+#wk_request:focus, #pj_request:focus { background: #FFF4C7; border-color: #E0B84A; box-shadow: 0 0 0 3px rgba(240, 190, 60, .22); }
+#wk_request::placeholder, #pj_request::placeholder { color: #B09A5C; }
