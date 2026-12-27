@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.24-3';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.27-1';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -37,8 +37,6 @@ TOKEN = lsGet('token') || ssGet('token');
 
 function isAdmin(){ return !!ME && ME.role === 'admin'; }
 
-var DONUT_COLORS = ['#1F78E0','#22B573','#8E5BE8','#FF9F43','#EF476F','#0E9AA7',
-                    '#C9930B','#4C6EF5','#D6529E','#6E9E00','#A6621F','#5C7A99'];
 
 /* ==================================================== TIỆN ÍCH SỐ / NGÀY */
 
@@ -56,6 +54,15 @@ function docSo(s){
   if (s.indexOf(',') >= 0 && s.indexOf('.') >= 0) s = s.replace(/\./g,'').replace(',','.');
   else s = s.replace(',','.');
   return num(s);
+}
+
+/**
+ * Đọc diện tích: như docSo, nhưng '1.250' là 1250 m² (dấu chấm hàng nghìn, đúng kiểu app hiển thị).
+ * Trước 27/12/2026 dùng docSo nên mở công trình 1.250 m² rồi Lưu là thành 1,25 m².
+ */
+function docDt(s){
+  var t = String(s === null || s === undefined ? '' : s).replace(/\s/g, '');
+  return /^[1-9]\d{0,2}(\.\d{3})+$/.test(t) ? num(t.replace(/\./g, '')) : docSo(t);
 }
 
 /** Đọc số tiền (đồng, số nguyên): chịu được '10.000.000', '10,000,000', '10 000 000 đ'. */
@@ -229,11 +236,17 @@ window.addEventListener('DOMContentLoaded', function(){
   });
   // KHÔNG đóng hộp thoại khi bấm ra nền mờ: bôi đen chữ trong ô rồi thả chuột ra ngoài cũng
   // sinh sự kiện "bấm vào nền" -> trước đây mất sạch dữ liệu đang gõ. Chỉ đóng bằng ✕ / Hủy / Esc.
-  ['dlg','dlg2'].forEach(dragDlg);
+  ['dlg','dlg2','dlg3'].forEach(dragDlg);
   document.addEventListener('keydown', function(e){
     if (e.key !== 'Escape') return;
-    if (document.getElementById('mask').classList.contains('on')
-        || document.getElementById('mask2').classList.contains('on')) closeDlg();
+    if (document.querySelector('.mask.on')) closeDlg();
+  });
+  document.addEventListener('wheel', function(e){
+    if (e.target.tagName === 'SELECT' && e.target === document.activeElement) e.target.blur();
+  });
+  window.addEventListener('resize', function(){
+    clearTimeout(renderMonthlyChart._t);
+    renderMonthlyChart._t = setTimeout(renderMonthlyChart, 150);
   });
   bindSort('tblPartners', renderPartners);
   bindSort('tblProjects', renderProjects);
@@ -277,7 +290,7 @@ function showLogin(msg){
   if (!lu.value && lsGet('lastUser')) lu.value = lsGet('lastUser');
   document.getElementById('app').classList.remove('ready');
   document.getElementById('splash').classList.add('off');
-  ['mask','mask2'].forEach(function(id){ document.getElementById(id).classList.remove('on'); });
+  ['mask','mask2','mask3'].forEach(function(id){ document.getElementById(id).classList.remove('on'); });
   document.getElementById('lg_err').textContent = msg || '';
   document.getElementById('login').classList.add('on');
   setTimeout(function(){
@@ -327,6 +340,7 @@ function reloadAll(){
     document.getElementById('tbWho').textContent = ME.name || '';
     document.body.classList.toggle('role-staff', !isAdmin());
     document.body.classList.toggle('not-owner', !ME.owner);
+    document.getElementById('navSheetLb').textContent = isAdmin() ? 'Chấm công & Tăng ca' : 'Chấm công';
     document.getElementById('navSettingsLb').textContent = isAdmin() ? 'Thiết lập' : 'Tài khoản';
     if (!RANGE) RANGE = defaultRange();
     renderAll();
@@ -359,7 +373,8 @@ function go(page){
   document.querySelectorAll('.navbtn').forEach(function(b){
     b.classList.toggle('active', b.dataset.page === page
       && (page !== 'work' || b.dataset.cat === WK_CAT)
-      && (page !== 'sheet' || b.dataset.kind === TS.kind));
+      && (page !== 'sheet' || isAdmin() || b.dataset.kind === TS.kind)
+      || (page === 'history' && b.dataset.page === 'settings'));   // Lịch sử sửa nằm trong Thiết lập
   });
   document.querySelectorAll('.page').forEach(function(s){
     s.classList.toggle('on', s.id === 'page-' + page);
@@ -368,6 +383,7 @@ function go(page){
   var act = document.querySelector('.navbtn.active .lb');
   document.getElementById('tbTitle').textContent = act ? act.textContent : 'Design Office';
   toggleSide(false);
+  if (page === 'dashboard') renderMonthlyChart();
 }
 
 /** Menu trượt trên điện thoại / màn hình hẹp. */
@@ -379,12 +395,55 @@ function toggleSide(open){
 
 /** Thành tiền = DT × Đơn giá × Hệ số + Xin phép + Phát sinh (QL nhập) + Phát sinh đã duyệt. */
 function projectAmount(p){
-  var base = num(p.fixed_fee) > 0 ? num(p.fixed_fee) : num(p.area) * num(p.unit_price) * num(p.factor);
-  return Math.round(base + num(p.permit_fee) + num(p.arising_fee) + approvedArising(p.id));
+  return Math.round(projectBase(p) + num(p.permit_fee) + num(p.arising_fee) + approvedArising(p.id));
+}
+
+function projectBase(p){
+  return num(p.fixed_fee) > 0 ? num(p.fixed_fee) : num(p.area) * num(p.unit_price) * num(p.factor);
+}
+
+function noPrice(p){ return projectBase(p) <= 0; }
+
+function noPriceCount(projects){
+  return projects.filter(function(p){ return p.folder_state !== 'missing' && noPrice(p); }).length;
+}
+
+function noPriceChip(p){
+  var missing = [];
+  if (num(p.area) <= 0) missing.push('thiếu diện tích');
+  if (num(p.unit_price) <= 0) missing.push('thiếu đơn giá');
+  if (!missing.length || num(p.factor) <= 0) missing.push('kiểm tra hệ số');
+  return '<span class="chip amber" title="' + missing.join(' / ') + '">Chưa có giá</span>';
+}
+
+function noPriceNote(n){
+  return '<button type="button" class="btn sm warn-btn no-price-note" onclick="openProjectFilter(\'noprice\')">'
+    + n + ' công trình chưa có giá — bấm để nhập</button>';
 }
 
 function approvedArising(projectId){
   return projectId ? (ARISING_OK[String(projectId)] || 0) : 0;
+}
+
+/* ---------- Người phụ trách: '0' = quản lý chính, còn lại là id tài khoản, '' = chưa giao */
+function personName(id){
+  id = String(id === null || id === undefined ? '' : id);
+  if (!id) return '';
+  var x = (DB.people || []).filter(function(p){ return p.id === id; })[0];
+  return x ? x.name : 'Tài khoản đã xóa';
+}
+
+function assigneeSelect(elId, current){
+  var cur = String(current === null || current === undefined ? '' : current), seen = !cur;
+  var opts = '<option value="">— Chưa giao —</option>' + (DB.people || []).filter(function(p){
+    return p.active || p.id === cur;
+  }).map(function(p){
+    if (p.id === cur) seen = true;
+    return '<option value="' + esc(p.id) + '"' + (p.id === cur ? ' selected' : '') + '>' + esc(p.name)
+      + (ME && p.id === String(ME.uid) ? ' (tôi)' : '') + '</option>';
+  }).join('');
+  if (!seen) opts += '<option value="' + esc(cur) + '" selected>' + esc(personName(cur)) + '</option>';
+  return '<select id="' + elId + '">' + opts + '</select>';
 }
 
 function partnerName(id){
@@ -440,6 +499,23 @@ function unpaidArising(p, remain){
            text: list.map(function(a){ var k = arisingSeq(p.id).map[a.id]; return (k ? 'Lần ' + k + ': ' : '') + a.content; }).join('; ') };
 }
 
+/**
+ * Tuổi nợ (ngày): tính từ ngày hoàn thành; công trình xong từ trước khi có ô này thì tạm tính từ ngày nhận.
+ * Chưa xong -> -1 (chưa tới lúc đòi).
+ */
+function debtAge(p){
+  if (!isDoneStatus(p.status)) return -1;
+  var d = daysSince(p.done_date || p.create_date);
+  return d === null ? 0 : Math.max(0, d);
+}
+var DEBT_BUCKETS = [
+  { k: 'wip', lb: 'Chưa xong việc', cls: 'gray', test: function(d){ return d < 0; } },
+  { k: 'a30', lb: 'Dưới 30 ngày', cls: 'green', test: function(d){ return d >= 0 && d < 30; } },
+  { k: 'a60', lb: '30 – 60 ngày', cls: 'amber', test: function(d){ return d >= 30 && d <= 60; } },
+  { k: 'a99', lb: 'Trên 60 ngày', cls: 'red', test: function(d){ return d > 60; } },
+];
+function debtBucket(age){ return DEBT_BUCKETS.filter(function(b){ return b.test(age); })[0]; }
+
 /** Công trình còn nợ = chưa thu đủ (còn phải thu > 0). Có phát sinh chưa thu thì xếp lên đầu. */
 function debtRows(partnerId){
   var m = metricsMap();
@@ -451,7 +527,8 @@ function debtRows(partnerId){
     var ua = unpaidArising(p, met.remain);
     rows.push({ id: p.id, name: p.name, partner: partnerName(p.partner_id),
                 amount: met.amount, advanced: met.advanced, remain: met.remain,
-                ps: ua.amount, psText: ua.amount > 0 ? ua.text : '' });
+                ps: ua.amount, psText: ua.amount > 0 ? ua.text : '',
+                age: debtAge(p), ageBase: p.done_date ? 'done' : 'recv', ageFrom: p.done_date || p.create_date });
   });
   rows.sort(function(a, b){
     if ((a.ps > 0) !== (b.ps > 0)) return a.ps > 0 ? -1 : 1;
@@ -517,9 +594,8 @@ function partnerDebts(dfrom, dto){
 function barChartSvg(values, w, h){
   var pad = { l: 4, r: 4, t: 14, b: 20 }, n = values.length;
   var maxV = Math.max.apply(null, values.concat([1]));
-  var bw = (w - pad.l - pad.r) / n, inner = h - pad.t - pad.b;
-  var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="' + h + '" '
-        + 'preserveAspectRatio="none" style="display:block">';
+  var bw = Math.max(0, w - pad.l - pad.r) / (n || 1), inner = h - pad.t - pad.b;
+  var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="' + h + '" style="display:block">';
   for (var g = 1; g <= 3; g++){
     var gy = pad.t + inner * g / 4;
     s += '<line x1="0" y1="' + gy + '" x2="' + w + '" y2="' + gy
@@ -527,57 +603,27 @@ function barChartSvg(values, w, h){
   }
   values.forEach(function(v, i){
     var bh = maxV > 0 ? Math.max(v > 0 ? 2 : 0, inner * v / maxV) : 0;
-    var x = pad.l + i * bw + bw * 0.22, y = pad.t + inner - bh, ww = bw * 0.56;
+    var ww = Math.min(36, bw * 0.56), x = pad.l + i * bw + (bw - ww) / 2, y = pad.t + inner - bh;
     s += '<rect x="' + x + '" y="' + y + '" width="' + ww + '" height="' + bh
        + '" rx="2" fill="#1B7CE5"><title>Tháng ' + (i+1) + ': ' + money(v) + '</title></rect>';
     if (v > 0){
       s += '<text x="' + (x + ww/2) + '" y="' + Math.max(10, y - 3)
-         + '" font-size="8.5" fill="#6B7A8D" text-anchor="middle">' + shortMoney(v) + '</text>';
+         + '" font-size="11" fill="#6B7A8D" text-anchor="middle">' + shortMoney(v) + '</text>';
     }
     s += '<text x="' + (x + ww/2) + '" y="' + (h - 6)
-       + '" font-size="9" fill="#8494A6" text-anchor="middle">' + (i+1) + '</text>';
+       + '" font-size="12" fill="#6B7A8D" text-anchor="middle">' + (i+1) + '</text>';
   });
   return s + '</svg>';
 }
 
-function donutSvg(values, size){
-  var total = values.reduce(function(a,b){ return a + Math.max(0,b); }, 0);
-  var r = size/2, ir = r*0.60, cx = r, cy = r;
-  var s = '<svg viewBox="0 0 ' + size + ' ' + size + '" width="' + size + '" height="' + size + '">';
-  if (total <= 0){
-    s += ring(cx, cy, r-1, ir, '#E4EAF2');
-    return s + '</svg>';
-  }
-  var ang = -Math.PI/2;
-  values.forEach(function(v, i){
-    v = Math.max(0, v);
-    if (v <= 0) return;
-    var sweep = v/total * Math.PI*2;
-    var color = DONUT_COLORS[i % DONUT_COLORS.length];
-    if (sweep >= Math.PI*2 - 1e-6){ s += ring(cx, cy, r-1, ir, color); ang += sweep; return; }
-    var a0 = ang, a1 = ang + sweep, large = sweep > Math.PI ? 1 : 0;
-    var x0 = cx + (r-1)*Math.cos(a0), y0 = cy + (r-1)*Math.sin(a0);
-    var x1 = cx + (r-1)*Math.cos(a1), y1 = cy + (r-1)*Math.sin(a1);
-    var x2 = cx + ir*Math.cos(a1), y2 = cy + ir*Math.sin(a1);
-    var x3 = cx + ir*Math.cos(a0), y3 = cy + ir*Math.sin(a0);
-    s += '<path d="M' + x0 + ',' + y0 + ' A' + (r-1) + ',' + (r-1) + ' 0 ' + large + ',1 '
-       + x1 + ',' + y1 + ' L' + x2 + ',' + y2 + ' A' + ir + ',' + ir + ' 0 ' + large + ',0 '
-       + x3 + ',' + y3 + ' Z" fill="' + color + '"/>';
-    ang = a1;
-  });
-  s += '<text x="' + cx + '" y="' + (cy+1) + '" text-anchor="middle" font-size="' + (size*0.13)
-     + '" font-weight="700" fill="#1B2430">' + shortMoney(total) + '</text>';
-  s += '<text x="' + cx + '" y="' + (cy + size*0.14) + '" text-anchor="middle" font-size="'
-     + (size*0.075) + '" fill="#8494A6">tổng</text>';
-  return s + '</svg>';
-
-  function ring(cx, cy, ro, ri, fill){
-    return '<path fill-rule="evenodd" fill="' + fill + '" d="'
-      + 'M' + (cx-ro) + ',' + cy + ' a' + ro + ',' + ro + ' 0 1,0 ' + (ro*2) + ',0 a'
-      + ro + ',' + ro + ' 0 1,0 ' + (-ro*2) + ',0 Z '
-      + 'M' + (cx-ri) + ',' + cy + ' a' + ri + ',' + ri + ' 0 1,0 ' + (ri*2) + ',0 a'
-      + ri + ',' + ri + ' 0 1,0 ' + (-ri*2) + ',0 Z"/>';
-  }
+/** Thanh ngang so sánh: items = [{name, value, sub, act}] — dài nhất = 100%. */
+function hbars(items, color){
+  var max = items.reduce(function(m, x){ return Math.max(m, x.value); }, 0) || 1;
+  return items.map(function(x){
+    return '<li' + (x.act ? ' class="click" onclick="' + x.act + '"' : '') + '><div class="hb-top"><span>' + esc(x.name) + '</span><b>'
+      + money(x.value) + '</b></div><div class="hb-track"><i style="width:' + Math.max(1, x.value / max * 100).toFixed(1)
+      + '%;background:' + color + '"></i></div>' + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</li>';
+  }).join('');
 }
 
 /* ==================================================== TRANG TỔNG QUAN */
@@ -587,23 +633,114 @@ function updateRangeBtn(){
   b.textContent = RANGE ? '📅 ' + vn(RANGE[0]) + ' → ' + vn(RANGE[1]) : '📅 Toàn bộ thời gian';
 }
 
+function renderMonthlyChart(){
+  if (!isAdmin() || !document.querySelector('#page-dashboard.on')) return;
+  var year = (RANGE ? RANGE[0] : TODAY).slice(0,4);
+  document.getElementById('barTitle').textContent = 'Tiền tạm ứng về theo tháng (' + year + ')';
+  var box = document.getElementById('barChart');
+  box.innerHTML = barChartSvg(monthlyAdvances(year), box.clientWidth || 640, 200);
+}
+
+/** Hàng ô "Cần xử lý" đầu trang: bấm là tới đúng danh sách đã lọc. */
+function renderTodo(unpriced, remain){
+  var live = DB.projects.filter(function(p){ return p.folder_state !== 'missing'; });
+  var late = 0, soon = 0;
+  live.forEach(function(p){ var d = deliverInfo(p); if (d && d.late) late++; else if (d && d.soon) soon++; });
+  var noArea = live.filter(doneNoArea).length;
+  var free = live.filter(function(p){ return !p.assignee && !isDoneStatus(p.status); }).length;
+  var owe = debtRows().length;
+  var tile = function(n, cls, label, sub, act){
+    return '<button type="button" class="todo ' + (n ? cls : 'ok') + '" onclick="' + act + '"><b>' + (n || '✓') + '</b><span>'
+      + label + '<small>' + sub + '</small></span></button>';
+  };
+  document.getElementById('todoBox').innerHTML =
+      tile(late + soon, late ? 'red' : 'amber', 'Hạn giao bản vẽ', late + soon ? late + ' trễ · ' + soon + ' sắp đến hạn' : 'Không có việc trễ', "openWorkFilter('late')")
+    + tile(noArea, 'red', 'Xong, chưa nhập diện tích', noArea ? 'Chưa tính được tiền' : 'Đã nhập đủ', "openWorkFilter('donenoarea')")
+    + tile(unpriced, 'amber', 'Chưa có giá', unpriced ? 'Thiếu đơn giá hoặc diện tích' : 'Đã có giá đủ', "openProjectFilter('noprice')")
+    + tile(free, 'amber', 'Chưa giao người', free ? 'Việc chưa có người phụ trách' : 'Đã giao hết', "openWorkFilter('', 'none')")
+    + tile(owe, 'red', 'Công trình còn nợ', owe ? money(remain) : (unpriced ? 'Chưa có khoản nợ nào' : 'Đã thu đủ'), "go('debt')");
+}
+
+function openWorkFilter(filter, who){
+  document.getElementById('wkFilter').value = filter;
+  document.getElementById('wkSearch').value = '';
+  document.getElementById('wkPartner').value = '';
+  WK_WHO = who || '';
+  if (who === 'none') document.getElementById('wkFilter').value = 'notdone';
+  openWorkTab(WK_ALL);
+}
+
+function openProjectFilter(filter){
+  document.getElementById('prFilter').value = filter;
+  document.getElementById('prSearch').value = '';
+  document.getElementById('prPartner').value = '';
+  renderProjects();
+  go('projects');
+}
+
+/** Tiến độ theo người: việc đang giữ (hiện tại) + việc hoàn thành trong khoảng thời gian đang chọn. */
+function progressRows(dfrom, dto){
+  var m = {}, order = [];
+  var row = function(id){
+    if (!m[id]){ m[id] = { id: id, name: id ? personName(id) : 'Chưa giao', hold: 0, late: 0, done: 0, withDue: 0, onTime: 0, days: 0, nDays: 0 }; order.push(id); }
+    return m[id];
+  };
+  DB.projects.forEach(function(p){
+    var gone = p.folder_state === 'missing', done = isDoneStatus(p.status), dd = p.done_date || '';
+    if (!done){
+      if (gone) return;
+      var r = row(String(p.assignee || '')), di = deliverInfo(p);
+      r.hold++; if (di && di.late) r.late++;
+      return;
+    }
+    if (!dd || (dfrom && dd < dfrom) || (dto && dd > dto)) return;
+    var x = row(String(p.assignee || ''));
+    x.done++;
+    if (p.deliver_date){ x.withDue++; if (dd <= p.deliver_date) x.onTime++; }
+    var n = daysBetween(p.create_date, dd);
+    if (n !== null && n >= 0){ x.days += n; x.nDays++; }
+  });
+  return order.map(function(k){ return m[k]; }).sort(function(x, y){
+    return !!x.id !== !!y.id ? (x.id ? -1 : 1) : (y.hold - x.hold || catCmp(x.name, y.name)); });
+}
+
+function renderProgress(dfrom, dto){
+  var rows = progressRows(dfrom, dto), panel = document.getElementById('progPanel');
+  panel.classList.toggle('hidden', !rows.some(function(r){ return r.id || r.done; }));
+  var line = function(r, cls){
+    return '<tr' + (cls ? ' class="' + cls + '"' : ' onclick="openWorkFilter(\'notdone\',\'' + (r.id || 'none') + '\')"') + '><td><b>' + esc(r.name) + '</b></td>'
+      + '<td class="mid">' + r.hold + '</td><td class="mid">' + (r.late ? '<span class="chip red">' + r.late + '</span>' : '—') + '</td>'
+      + '<td class="mid">' + (r.done || '—') + '</td>'
+      + '<td class="mid">' + (r.withDue ? Math.round(r.onTime / r.withDue * 100) + '% <span class="hint">(' + r.onTime + '/' + r.withDue + ')</span>' : '—') + '</td>'
+      + '<td class="mid">' + (r.nDays ? dienTichVn(Math.round(r.days / r.nDays * 10) / 10) + ' ngày' : '—') + '</td></tr>';
+  };
+  var sum = { name: 'Cả phòng', hold: 0, late: 0, done: 0, withDue: 0, onTime: 0, days: 0, nDays: 0 };
+  rows.forEach(function(r){ Object.keys(sum).forEach(function(k){ if (k !== 'name') sum[k] += r[k]; }); });
+  document.querySelector('#tblProg tbody').innerHTML = rows.map(function(r){ return line(r); }).join('') + line(sum, 'sumrow');
+}
+
 function renderDashboard(){
   var dfrom = RANGE ? RANGE[0] : null, dto = RANGE ? RANGE[1] : null;
-  var year = dfrom ? dfrom.slice(0,4) : TODAY.slice(0,4);
-  var m = metricsMap(dfrom, dto), keys = Object.keys(m);
+  var m = metricsMap(dfrom, dto), keys = Object.keys(m), all = metricsMap();
+  var unpriced = noPriceCount(DB.projects);
+  var noDebt = 'Chưa có khoản nợ nào — còn ' + unpriced + ' công trình chưa có giá.';
 
   var amount = 0, adv = 0, remain = 0;
   keys.forEach(function(k){
     amount += m[k].amount; adv += m[k].advanced;
-    remain += Math.max(0, m[k].remain);   // không cho công trình ứng dư bù trừ công trình khác
   });
+  Object.keys(all).forEach(function(k){
+    remain += Math.max(0, all[k].remain);   // không cho công trình ứng dư bù trừ công trình khác
+  });
+  renderTodo(unpriced, remain);
+  renderProgress(dfrom, dto);
   document.getElementById('c_count').textContent = keys.length;
   document.getElementById('c_amount').textContent = money(amount);
   document.getElementById('c_adv').textContent = money(adv);
   document.getElementById('c_remain').textContent = money(remain);
 
   // Công trình gần đây
-  var recent = DB.projects.filter(function(p){ return m[String(p.id)]; })
+  var recent = DB.projects.slice()
     .sort(function(a,b){
       var ca = a.create_date || '', cb = b.create_date || '';
       if (ca !== cb) return ca < cb ? 1 : -1;
@@ -611,39 +748,27 @@ function renderDashboard(){
     }).slice(0, 8);
   var tb = document.querySelector('#tblRecent tbody');
   tb.innerHTML = recent.length ? recent.map(function(p){
-    var met = m[String(p.id)];
+    var met = all[String(p.id)], chip = noPrice(p) ? noPriceChip(p) : '';
     return '<tr onclick="openProject(' + p.id + ')">'
       + '<td>' + esc(p.name) + '</td>'
       + '<td class="mid">' + esc(partnerName(p.partner_id)) + '</td>'
-      + '<td class="num">' + money(met.amount) + '</td>'
-      + '<td class="num">' + money(met.remain) + '</td></tr>';
+      + '<td class="num">' + (met.amount === 0 && chip ? chip : money(met.amount)) + '</td>'
+      + '<td class="num">' + (met.remain === 0 && chip ? chip : money(met.remain)) + '</td></tr>';
   }).join('') : '<tr><td colspan="4" class="empty">Chưa có công trình nào.</td></tr>';
 
   // Tạm ứng theo tháng
-  document.getElementById('barTitle').textContent = 'Tiền tạm ứng về theo tháng (' + year + ')';
-  var box = document.getElementById('barChart');
-  box.innerHTML = barChartSvg(monthlyAdvances(year), 380, 200);
+  renderMonthlyChart();
 
-  // Đối tác còn nợ
-  var debts = partnerDebts(dfrom, dto);
-  document.getElementById('debtDonut').innerHTML =
-    donutSvg(debts.map(function(d){ return d.remain; }), 150);
-  document.getElementById('debtLegend').innerHTML = debts.length ? debts.map(function(d, i){
-    var phu = d.ps ? d.ps + ' có phát sinh chưa thu' : '';
-    return '<li class="click" onclick="openDebtFor(' + (d.id || 'null') + ')">'
-      + '<span class="dot" style="background:' + DONUT_COLORS[i % DONUT_COLORS.length] + '"></span>'
-      + '<span class="nm">' + esc(d.name) + ' — <b>' + money(d.remain) + '</b>'
-      + '<span class="sub"><br>' + d.count + ' công trình' + (phu ? ' · ' + phu : '') + '</span></span></li>';
-  }).join('') : '<li class="sub">Tất cả đối tác đã thanh toán đủ.</li>';
-
-  // Đối tác theo giá trị
-  var top = topPartners(dfrom, dto);
-  document.getElementById('topDonut').innerHTML =
-    donutSvg(top.map(function(t){ return t.value; }), 150);
-  document.getElementById('topLegend').innerHTML = top.length ? top.map(function(t, i){
-    return '<li><span class="dot" style="background:' + DONUT_COLORS[i % DONUT_COLORS.length]
-      + '"></span><span class="nm">' + esc(t.name) + ' — <b>' + money(t.value) + '</b></span></li>';
-  }).join('') : '<li class="sub">Chưa có dữ liệu.</li>';
+  // Đối tác còn nợ / đối tác theo giá trị: thanh ngang, chưa có số liệu thì ẩn cả khung
+  var debts = partnerDebts();
+  document.getElementById('debtPanel').classList.toggle('hidden', !debts.length);
+  document.getElementById('debtBars').innerHTML = hbars(debts.slice(0, 8).map(function(d){
+    return { name: d.name, value: d.remain, act: 'openDebtFor(' + (d.id || 'null') + ')',
+             sub: d.count + ' công trình' + (d.ps ? ' · ' + d.ps + ' có phát sinh chưa thu' : '') };
+  }), '#D33F49');
+  var top = topPartners(dfrom, dto).filter(function(t){ return t.value > 0; });
+  document.getElementById('topPanel').classList.toggle('hidden', !top.length);
+  document.getElementById('topBars').innerHTML = hbars(top.slice(0, 8), '#1767D8');
 
   // Công trình còn nợ (có phát sinh chưa thu lên đầu)
   var owe = debtRows();
@@ -668,12 +793,14 @@ function renderDashboard(){
       + ' — còn nợ <b>' + money(r.remain) + '</b>' + psChip(r.ps, r.psText, true) + '</li>';
   }).join('') + (owe.length > 12 ? '<li class="more" onclick="go(\'debt\');renderDebt()">Xem tất cả '
       + owe.length + ' công trình còn nợ ›</li>' : '')
-    : '<li style="color:#6B7A8D;padding:6px">Tất cả công trình đã thu đủ. 🎉</li>';
+    + (unpriced ? '<li>' + noPriceNote(unpriced) + '</li>' : '')
+    : '<li style="color:#6B7A8D;padding:6px">' + (unpriced ? noDebt : 'Tất cả công trình đã thu đủ. 🎉') + '</li>';
 }
 
 function openDebtFor(partnerId){
   var sel = document.getElementById('debtPartner');
   sel.value = partnerId === null ? '' : String(partnerId);
+  DEBT_AGE = '';
   go('debt');
   renderDebt();
 }
@@ -765,7 +892,15 @@ function applySort(tableId, rows){
   return out;
 }
 
+/** Màn hình điện thoại: bảng hiện thành thẻ, chạm một lần là mở. */
+function isPhone(){ return window.matchMedia('(max-width:720px)').matches; }
+
 function pick(tableId, id, ev){
+  if (ev && !ev.tick && isPhone()){
+    if (tableId === 'tblWork'){ workDlg(id); return pick(tableId, id); }
+    if (tableId === 'tblProjects'){ openProject(id); return pick(tableId, id); }
+    if (tableId === 'tblDebt') return openProject(id);
+  }
   if (tableId === 'tblDebt' && ev && (ev.ctrlKey || ev.metaKey)){
     var i = DEBT_SEL.indexOf(String(id));
     if (i >= 0) DEBT_SEL.splice(i, 1); else DEBT_SEL.push(String(id));
@@ -781,8 +916,14 @@ function pick(tableId, id, ev){
 
 function markDebtSel(){
   document.querySelectorAll('#tblDebt tbody tr').forEach(function(tr){
-    tr.classList.toggle('sel', DEBT_SEL.indexOf(tr.dataset.id) >= 0);
+    var on = DEBT_SEL.indexOf(tr.dataset.id) >= 0, ck = tr.querySelector('input[type=checkbox]');
+    tr.classList.toggle('sel', on);
+    if (ck) ck.checked = on;
   });
+  var n = document.querySelectorAll('#tblDebt tbody tr[data-id]').length, all = document.getElementById('debtAll');
+  all.checked = n > 0 && DEBT_SEL.length === n;
+  all.indeterminate = DEBT_SEL.length > 0 && DEBT_SEL.length < n;
+  document.getElementById('debtSelInfo').textContent = DEBT_SEL.length ? 'Đã chọn ' + DEBT_SEL.length + ' công trình' : '';
 }
 
 function selected(tableId, what){
@@ -936,6 +1077,9 @@ function renderProjects(){
     if (!ao && num(a.ord) !== num(b.ord)) return num(a.ord) - num(b.ord);
     return catCmp(a.name, b.name);
   });
+  var flt = document.getElementById('prFilter').value;
+  if (flt === 'noprice') rows = rows.filter(function(r){ return noPrice(r) && r.folder_state !== 'missing'; });
+  if (flt === 'debt') rows = rows.filter(function(r){ return r._remain > 0; });
   rows = applySort('tblProjects', rows);
 
   // Tách nhóm theo loại việc (1. Thiết kế, 2. Thẩm tra… / Khác) giống trang Công việc · Tất cả
@@ -952,36 +1096,47 @@ function renderProjects(){
   keys.forEach(function(k){
     var g = groups[k];
     var sum = g.reduce(function(s, r){ s.amt += r._amount; s.rem += Math.max(0, r._remain); return s; }, { amt: 0, rem: 0 });
-    html += '<tr class="grp"><td colspan="12">' + esc(k ? catLabel(k) : 'Khác — thêm tay, không có thư mục Drive')
+    var unpriced = noPriceCount(g);
+    html += '<tr class="grp"><td colspan="11">' + esc(k ? catLabel(k) : 'Khác — thêm tay, không có thư mục Drive')
       + ' · ' + g.length + ' công trình'
       + '<span class="grp-sum">Thành tiền: <b>' + money(sum.amt) + '</b>'
-      + (sum.rem ? ' · Còn lại: <b class="red">' + money(sum.rem) + '</b>' : ' · <span class="ok">Đã thu đủ</span>') + '</span></td></tr>';
+      + (sum.rem ? ' · Còn lại: <b class="red">' + money(sum.rem) + '</b>' : '')
+      + (unpriced ? ' · <span class="chip amber">' + unpriced + ' chưa có giá</span>'
+          : (sum.rem ? '' : ' · <span class="ok">Đã thu đủ</span>')) + '</span></td></tr>';
     html += g.map(prRowHtml).join('');
   });
   tb.innerHTML = rows.length ? html
-    : '<tr><td colspan="12" class="empty">Chưa có công trình nào. Bấm “+ Thêm công trình”.</td></tr>';
+    : '<tr><td colspan="11" class="empty">' + (DB.projects.length ? 'Không có công trình nào khớp bộ lọc.'
+        : 'Chưa có công trình nào. Bấm “+ Thêm công trình”.') + '</td></tr>';
   if (SEL.tblProjects) pick('tblProjects', SEL.tblProjects);
+}
+
+/** Ghi chú trong bảng: tối đa 2 dòng, rê chuột xem đủ. */
+function noteCell(t){
+  t = String(t || '');
+  return '<td class="note' + (t ? '' : ' nil') + '" data-l="Ghi chú"><div title="' + esc(t) + '">' + esc(t) + '</div></td>';
 }
 
 function prRowHtml(r, i){
     var cls = r._remain > 0 ? 'warn' : '';
+    var chip = noPrice(r) ? noPriceChip(r) : '';
     return '<tr class="' + cls + '" data-id="' + r.id + '"'
       + ' onclick="pick(\'tblProjects\',' + r.id + ',event)"'
       + ' ondblclick="openProject(' + r.id + ')">'
       + '<td class="stt">' + (r.ord === null || r.ord === undefined || r.ord === '' ? i + 1 : r.ord) + '</td>'
-      + '<td><b>' + esc(r.name) + '</b>' + psChip(r._ps, '', false) + '</td>'
-      + '<td class="mid">' + esc(r.partner_name) + '</td>'
-      + '<td class="mid">' + dienTichVn(r.area) + '</td>'
-      + '<td class="mid">' + (num(r.fixed_fee) > 0 ? '<span class="chip new" title="Giá tiền nhập thẳng">Giá thẳng</span>' : moneyPlain(r.unit_price)) + '</td>'
-      + '<td class="mid">' + heSoVn(r.factor) + '</td>'
-      + '<td class="num">' + (num(r.permit_fee) ? money(r.permit_fee) : '—') + '</td>'
-      + '<td class="num">' + (r._arising ? money(r._arising) : '—') + '</td>'
-      + '<td class="num"><b>' + money(r._amount) + '</b></td>'
-      + '<td class="num">' + money(r._advanced) + '</td>'
-      + '<td class="num">' + (r._remain > 0
-          ? '<b style="color:#D64545">' + money(r._remain) + '</b>'
-          : '<span class="chip green">Đã thu đủ</span>') + '</td>'
-      + '<td>' + esc(r.note) + '</td></tr>';
+      + '<td class="nm"><b>' + esc(r.name) + '</b>' + psChip(r._ps, '', false) + '</td>'
+      + '<td class="mid" data-l="Đối tác">' + (esc(r.partner_name) || '—') + '</td>'
+      + '<td class="num" data-l="Diện tích (m²)">' + dienTichVn(r.area) + '</td>'
+      + '<td class="num" data-l="Đơn giá">' + (num(r.fixed_fee) > 0 ? '<span class="chip new" title="Giá tiền nhập thẳng">Giá thẳng</span>'
+          : moneyPlain(r.unit_price) + (num(r.factor) !== 1 ? ' <span class="chip gray" title="Hệ số">× ' + heSoVn(r.factor) + '</span>' : '')) + '</td>'
+      + '<td class="num' + (num(r.permit_fee) ? '' : ' nil') + '" data-l="Xin phép XD">' + (num(r.permit_fee) ? moneyPlain(r.permit_fee) : '—') + '</td>'
+      + '<td class="num' + (r._arising ? '' : ' nil') + '" data-l="Phát sinh">' + (r._arising ? moneyPlain(r._arising) : '—') + '</td>'
+      + '<td class="num" data-l="Thành tiền"><b>' + moneyPlain(r._amount) + '</b></td>'
+      + '<td class="num" data-l="Đã tạm ứng">' + moneyPlain(r._advanced) + '</td>'
+      + '<td class="num" data-l="Còn lại">' + (r._remain > 0
+          ? '<b style="color:#D64545">' + moneyPlain(r._remain) + '</b>' + (chip ? '<br>' + chip : '')
+          : (chip || '<span class="chip green">Đã thu đủ</span>')) + '</td>'
+      + noteCell(r.note) + '</tr>';
 }
 
 function addProject(){ projectDlg(null); }
@@ -1060,6 +1215,34 @@ function dupProject(){
 
 var PD = null;   // trạng thái công trình đang mở trong hộp thoại
 
+/** Chụp số liệu lúc mở để máy chủ đối chiếu khi lưu. */
+function projectBaseSnapshot(p, fields){
+  var base = {};
+  fields.forEach(function(k){ base[k] = p[k] === undefined ? null : p[k]; });
+  base.floors = PD.floors;
+  if (PD.reports) base.reports = PD.reports;
+  return base;
+}
+
+function projectSaveError(e, pd, reopen){
+  var msg = errText(e);
+  if (msg.indexOf('CONFLICT: ') !== 0 || PD !== pd || !document.getElementById('mask').classList.contains('on')){
+    return fail(e);
+  }
+  openDlg({
+    nested: topLevel() === 2 ? 3 : true,
+    title: 'Công trình vừa được sửa',
+    body: '<p style="margin:0">' + esc(msg.slice('CONFLICT: '.length)) + '</p>',
+    buttons: [
+      { label: 'Để tôi xem lại', act: closeDlg },
+      { label: 'Mở bản mới', cls: 'primary', act: function(){
+          while (document.querySelector('.mask.on')) closeDlg();
+          reloadAll().then(function(){ reopen(pd.id); }).catch(fail);
+        } },
+    ],
+  });
+}
+
 function projectDlg(p){
   var isNew = !p;
   p = p || { create_date: TODAY, factor: 1 };
@@ -1072,6 +1255,12 @@ function projectDlg(p){
               return { id: a.id, advance_date: a.advance_date, amount: num(a.amount), note: a.note };
             }) : [],
   };
+  if (p.id){
+    var base = projectBaseSnapshot(p, ['name', 'partner_id', 'create_date', 'deliver_date', 'area', 'unit_price',
+      'factor', 'permit_fee', 'arising_fee', 'fixed_fee', 'note', 'request', 'category', 'permit', 'status', 'assignee', 'done_date']);
+    base.advances = PD.advances;
+    PD.base = JSON.parse(JSON.stringify(base));
+  }
 
   var opts = '<option value="">— Chưa có đối tác —</option>' + DB.partners.map(function(x){
     return '<option value="' + x.id + '"' + (String(x.id) === String(p.partner_id) ? ' selected' : '')
@@ -1105,14 +1294,15 @@ function projectDlg(p){
           + esc(p.category) + '"' + (fromDrive ? ' readonly' : '') + '>'
           + '<datalist id="pj_catList">' + cats.map(function(c){ return '<option value="' + esc(c) + '">'; }).join('')
           + '</datalist></label>')
-      + '<label class="fld"><span>Tình trạng</span><input type="text" id="pj_status" list="wk_statusList"' + STATUS_EVT + ' value="'
-      + esc(p.id ? statusOf(p.status) : DEFAULT_STATUS) + '">' + statusDatalist() + '</label>'
+      + '<label class="fld"><span>Tình trạng</span>' + statusSelect('pj_status', p.status) + '</label>'
       + '</div>'
       + '<div class="grid2">'
       + '<label class="fld"><span>Ngày nhận (đối tác gửi)</span>'
       + '<input type="date" id="pj_create" value="' + (p.create_date || '') + '"></label>'
       + '<label class="fld"><span>⏰ Hạn giao bản vẽ</span>'
-      + '<input type="date" id="pj_deliver" value="' + esc(p.deliver_date || '') + '"></label></div>'
+      + '<input type="date" id="pj_deliver" value="' + esc(p.deliver_date || '') + '"></label>'
+      + '<label class="fld"><span>👤 Người phụ trách</span>' + assigneeSelect('pj_assignee', p.assignee) + '</label>'
+      + doneField('pj', p) + '</div>'
       + (isNew ? '<p class="folderprev" id="pj_folderPrev"></p>'
           : (!p.drive_id && /thi[eế]t k[eế]|th[aẩ]m tra/i.test(catName(p.category || '') + ' ' + (p.category || ''))
              ? '<p class="folderprev">Công trình này chưa có thư mục trên Drive. '
@@ -1180,7 +1370,7 @@ function projectDlg(p){
 function pjRead(){
   return {
     id: PD.id,
-    area: docSo(document.getElementById('pj_area').value),
+    area: docDt(document.getElementById('pj_area').value),
     unit_price: docTien(document.getElementById('pj_price').value),
     factor: docSo(document.getElementById('pj_factor').value) || 1,
     permit_fee: docTien(document.getElementById('pj_permit').value),
@@ -1339,6 +1529,8 @@ function flExport(work){
 }
 
 function pjOpenFloors(){
+  var pd = PD;
+  var reopen = document.getElementById('wk_status') ? workDlg : openProject;
   var work = PD.floors.map(function(f){ return Object.assign({}, f); });
   if (!work.length) work.push(newFloor(1));
   openDlg({
@@ -1363,22 +1555,31 @@ function pjOpenFloors(){
           };
           // Công trình mới (chưa có mã) thì lưu cùng nút "Lưu" của cửa sổ ngoài như cũ
           if (!PD.id) { apply(); return toast('Bấm "Lưu" công trình để ghi bảng tầng.', 'ok'); }
-          call('apiSaveFloors', [PD.id, list]).then(function(){
-            apply();
-            DB.floors = DB.floors.filter(function(f){ return String(f.project_id) !== String(PD.id); })
-              .concat(list.map(function(f, i){ return Object.assign({}, f, { project_id: PD.id, ord: i + 1 }); }));
-            var pr = DB.projects.filter(function(x){ return String(x.id) === String(PD.id); })[0];
-            if (pr) pr.area = pjFloorTotal();
-            toast('Đã lưu bảng tầng (' + list.length + ' tầng — ' + dienTichVn(pjFloorTotal()) + ' m²).', 'ok');
-            renderAll();
-          }).catch(fail);
+          var base = { area: pd.base.area, floors: pd.base.floors };
+          call('apiSaveFloors', [pd.id, list, base]).then(function(r){
+            pd.base.area = r.area;
+            pd.base.floors = JSON.parse(JSON.stringify(list));
+            pd.floors = list;
+            if (PD === pd && document.getElementById('mask').classList.contains('on')){
+              var ar = document.getElementById('pj_area');
+              if (ar) ar.value = dienTichVn(r.area);
+              if (topLevel() === 2 && document.getElementById('fl_box')) closeDlg();
+              pjRecalc();
+            }
+            DB.floors = DB.floors.filter(function(f){ return String(f.project_id) !== String(pd.id); })
+              .concat(list.map(function(f, i){ return Object.assign({}, f, { project_id: pd.id, ord: i + 1 }); }));
+            var pr = DB.projects.filter(function(x){ return String(x.id) === String(pd.id); })[0];
+            if (pr) pr.area = r.area;
+            toast('Đã lưu bảng tầng (' + list.length + ' tầng — ' + dienTichVn(r.area) + ' m²).', 'ok');
+           renderAll();
+          }).catch(function(e){ projectSaveError(e, pd, reopen); });
         } },
     ],
   });
   window.flAdd = function(){ work.push(newFloor(work.length + 1)); flRender(); };
   window.flDel = function(i){ work.splice(i, 1); flRender(); };
   window.flEdit = function(i, key, val){
-    work[i][key] = key === 'name' ? val : docSo(val);
+    work[i][key] = key === 'name' ? val : key === 'area' ? docDt(val) : docSo(val);
     if (key === 'length' || key === 'width') work[i].area = work[i].length * work[i].width;
     flRender();
   };
@@ -1450,6 +1651,7 @@ function pjMakeFolder(id){
 }
 
 function pjSave(){
+  var pd = PD;
   var v = pjRead();
   var rec = {
     id: PD.id,
@@ -1457,6 +1659,8 @@ function pjSave(){
     partner_id: document.getElementById('pj_partner').value || null,
     create_date: document.getElementById('pj_create').value,
     deliver_date: document.getElementById('pj_deliver').value,
+    assignee: document.getElementById('pj_assignee').value,
+    done_date: document.getElementById('pj_done').value,
     area: v.area, unit_price: v.unit_price, factor: v.factor,
     permit_fee: v.permit_fee, arising_fee: v.arising_fee, fixed_fee: v.fixed_fee,
     note: document.getElementById('pj_note').value,
@@ -1466,6 +1670,7 @@ function pjSave(){
     status: document.getElementById('pj_status').value,
     floors: PD.floors,
     advances: PD.advances,
+    base: PD.base,
   };
   if (!rec.name) return toast('Tên công trình không được để trống.', 'err');
   var wasNew = !PD.id;
@@ -1475,7 +1680,7 @@ function pjSave(){
   }).then(function(id){
     var np = DB.projects.filter(function(x){ return String(x.id) === String(id); })[0];
     toast(wasNew && np && np.drive_id ? 'Đã lưu và tạo thư mục “' + np.folder_name + '” trên Drive.' : 'Đã lưu công trình.', 'ok');
-  }).catch(fail);
+  }).catch(function(e){ projectSaveError(e, pd, openProject); });
 }
 
 /* ==================================================== TRANG CÔNG NỢ */
@@ -1509,6 +1714,8 @@ function renderDebtPartnerSelect(){
 function renderDebt(){
   var pid = document.getElementById('debtPartner').value || null;
   var all = debtRows(pid);
+  var unpriced = noPriceCount(DB.projects);
+  document.getElementById('debtNoPrice').innerHTML = unpriced ? noPriceNote(unpriced) : '';
   var tot = all.reduce(function(t, r){ return t + r.remain; }, 0);
   var psN = all.filter(function(r){ return r.ps > 0; }), psTot = psN.reduce(function(t, r){ return t + r.ps; }, 0);
   document.getElementById('agingCards').innerHTML =
@@ -1517,33 +1724,88 @@ function renderDebt(){
     + '<div class="card violet"><div class="t">Trong đó: phát sinh chưa thu</div><div class="v">' + money(psTot) + '</div>'
     + '<div class="s">' + psN.length + ' công trình có phát sinh chưa thu</div></div>';
 
-  var rows = applySort('tblDebt', all);
+  document.getElementById('debtAges').innerHTML = all.length ? '<span class="hint">Tuổi nợ:</span>' + DEBT_BUCKETS.map(function(b){
+    var g = all.filter(function(r){ return b.test(r.age); });
+    return '<button type="button" class="who age-' + b.cls + (DEBT_AGE === b.k ? ' on' : '') + '" onclick="debtSetAge(\'' + b.k + '\')"' + (g.length || DEBT_AGE === b.k ? '' : ' disabled') + '>'
+      + b.lb + ' <b>' + g.length + '</b> · ' + money(g.reduce(function(t, r){ return t + r.remain; }, 0)) + '</button>';
+  }).join('') : '';
+
+  var rows = applySort('tblDebt', DEBT_AGE ? all.filter(function(r){ return debtBucket(r.age).k === DEBT_AGE; }) : all);
+  // Dòng không còn hiện (đổi đối tác / tuổi nợ, đã thu đủ) thì bỏ chọn, tránh ghi nhận nhầm
+  DEBT_SEL = DEBT_SEL.filter(function(id){ return rows.some(function(r){ return String(r.id) === id; }); });
   var tb = document.querySelector('#tblDebt tbody');
-  tb.innerHTML = rows.length ? rows.map(function(r, i){
+  tb.innerHTML = rows.length ? rows.map(function(r){
+    var b = debtBucket(r.age);
+    var tip = r.age < 0 ? 'Chưa hoàn thành' : (r.ageBase === 'done' ? 'Tính từ ngày hoàn thành ' : 'Chưa ghi ngày hoàn thành — tạm tính từ ngày nhận ') + vn(r.ageFrom);
     return '<tr class="' + (r.ps > 0 ? 'ps' : '') + '" data-id="' + r.id + '"'
       + ' onclick="pick(\'tblDebt\',' + r.id + ',event)" ondblclick="openProject(' + r.id + ')">'
-      + '<td class="stt">' + (i+1) + '</td>'
-      + '<td><b>' + esc(r.name) + '</b>' + psChip(r.ps, r.psText, true) + '</td>'
-      + '<td class="mid">' + esc(r.partner) + '</td>'
-      + '<td class="num">' + money(r.amount) + '</td>'
-      + '<td class="num">' + money(r.advanced) + '</td>'
-      + '<td class="num"><b style="color:#C2303B">' + money(r.remain) + '</b></td></tr>';
-  }).join('') : '<tr><td colspan="6" class="empty">Không còn công nợ nào. 🎉</td></tr>';
+      + '<td class="ck" onclick="event.stopPropagation()" ondblclick="event.stopPropagation()"><label><input type="checkbox" onchange="debtTick(' + r.id + ')" aria-label="Chọn ' + esc(r.name) + '"></label></td>'
+      + '<td class="nm"><b>' + esc(r.name) + '</b>' + psChip(r.ps, r.psText, true) + '</td>'
+      + '<td class="mid" data-l="Đối tác">' + (esc(r.partner) || '—') + '</td>'
+      + '<td class="mid" data-l="Tuổi nợ"><span class="chip ' + b.cls + '" title="' + esc(tip) + '">' + (r.age < 0 ? 'Chưa xong' : (r.ageBase === 'done' ? '' : '≈ ') + r.age + ' ngày') + '</span></td>'
+      + '<td class="num" data-l="Thành tiền">' + money(r.amount) + '</td>'
+      + '<td class="num" data-l="Đã thu">' + money(r.advanced) + '</td>'
+      + '<td class="num" data-l="Còn phải thu"><b style="color:#C2303B">' + money(r.remain) + '</b></td></tr>';
+  }).join('') : '<tr><td colspan="7" class="empty">' + (all.length ? 'Không có khoản nợ nào ở nhóm này.' : unpriced ? 'Chưa có khoản nợ nào.' : 'Không còn công nợ nào. 🎉') + '</td></tr>';
   markDebtSel();
 }
 
-function debtSelectAll(){
+var DEBT_AGE = '';   // nhóm tuổi nợ đang lọc
+function debtSetAge(k){ DEBT_AGE = DEBT_AGE === k ? '' : k; renderDebt(); }
+function debtTick(id){ pick('tblDebt', id, { ctrlKey: true, tick: true }); }
+
+function debtSelectAll(on){
   DEBT_SEL = [];
-  document.querySelectorAll('#tblDebt tbody tr[data-id]').forEach(function(tr){
-    DEBT_SEL.push(tr.dataset.id);
-  });
+  if (on !== false) document.querySelectorAll('#tblDebt tbody tr[data-id]').forEach(function(tr){ DEBT_SEL.push(tr.dataset.id); });
   markDebtSel();
-  toast('Đã chọn ' + DEBT_SEL.length + ' công trình.');
+}
+
+/* ---------- Tin nhắn nhắc nợ: soạn sẵn, sửa được trước khi chép dán vào Zalo */
+function debtMsgText(rows, partner, tk){
+  var total = rows.reduce(function(t, r){ return t + r.remain; }, 0);
+  return 'Kính gửi ' + partner + ',\n'
+    + ((DB.settings || {}).export_org || 'Bên em') + ' xin gửi công nợ thiết kế đến ngày ' + vn(TODAY) + ':\n'
+    + rows.map(function(r, i){
+        return (i + 1) + '. ' + r.name + ': ' + money(r.remain) + (r.advanced > 0 ? ' (tổng ' + money(r.amount) + ', đã nhận ' + money(r.advanced) + ')' : '');
+      }).join('\n')
+    + '\nTổng cộng: ' + money(total)
+    + (tk ? '\nTài khoản nhận: ' + tk : '')
+    + '\nNhờ anh/chị kiểm tra và thanh toán giúp. Xin cảm ơn!';
+}
+var DEBT_MSG = null;
+function debtMsgDlg(){
+  var shown = [];
+  document.querySelectorAll('#tblDebt tbody tr[data-id]').forEach(function(tr){ shown.push(tr.dataset.id); });
+  var rows = debtRows().filter(function(r){ return shown.indexOf(String(r.id)) >= 0; }), skip = 0;
+  if (DEBT_SEL.length) rows = rows.filter(function(r){ return DEBT_SEL.indexOf(String(r.id)) >= 0; });
+  else {   // không chọn dòng nào: chỉ nhắc công trình đã xong
+    var done = rows.filter(function(r){ return r.age >= 0; });
+    skip = rows.length - done.length; rows = done;
+  }
+  if (!rows.length) return toast(skip ? 'Các công trình này chưa hoàn thành. Muốn vẫn nhắc thì tích chọn công trình.' : 'Không có công nợ để nhắc.', 'err');
+  if (rows.some(function(r){ return r.partner !== rows[0].partner; })) return toast('Hãy chọn một đối tác (hoặc tích các công trình của cùng một đối tác).', 'err');
+  if (!rows[0].partner) return toast('Công trình chưa gán đối tác.', 'err');
+  var c = dqCfg();
+  DEBT_MSG = { rows: rows, partner: rows[0].partner, tk: [c.cty.tk || '', c.cty.tk_cty || ''] };
+  openDlg({
+    title: '📋 Tin nhắn nhắc nợ — ' + esc(rows[0].partner),
+    body: '<label class="fld"><span>Tài khoản nhận tiền</span><select id="dm_tk" onchange="debtMsgFill()">'
+      + '<option value="0">Tài khoản cá nhân</option><option value="1">Tài khoản công ty</option><option value="">Không ghi tài khoản</option></select></label>'
+      + '<label class="fld"><span>Nội dung (sửa được trước khi chép)</span><textarea id="dm_text" rows="12"></textarea></label>'
+      + (skip ? '<p class="hint">Đã bỏ qua ' + skip + ' công trình chưa hoàn thành. Muốn nhắc cả thì tích chọn công trình trong bảng.</p>' : ''),
+    buttons: [{ label: 'Đóng', act: closeDlg },
+      { label: '📋 Chép tin nhắn', cls: 'primary', act: function(){ copyText(document.getElementById('dm_text').value, 'Đã chép — dán vào Zalo để gửi.'); } }],
+  });
+  debtMsgFill();
+}
+function debtMsgFill(){
+  var k = document.getElementById('dm_tk').value;
+  document.getElementById('dm_text').value = debtMsgText(DEBT_MSG.rows, DEBT_MSG.partner, k === '' ? '' : DEBT_MSG.tk[Number(k)]);
 }
 
 function debtMarkPaid(){
   if (!DEBT_SEL.length){
-    return toast('Hãy chọn ít nhất một công trình (giữ Ctrl để chọn nhiều dòng).', 'err');
+    return toast('Hãy tích chọn ít nhất một công trình.', 'err');
   }
   var m = metricsMap(), total = 0;
   DEBT_SEL.forEach(function(id){
@@ -1578,39 +1840,21 @@ function statusOf(s){
 }
 function statusChip(s){
   s = statusOf(s);
-  var cls = /ho[àa]n th[àa]nh|^ok$/i.test(s) ? 'green' : /^m[ớo]i nh[ậa]n$/i.test(s) ? 'new' : 'blue';
+  var cls = isDoneStatus(s) ? 'green' : /^m[ớo]i nh[ậa]n$/i.test(s) ? 'new' : 'blue';
   return '<span class="chip ' + cls + '">' + esc(s) + '</span>';
 }
 var STATUS_LIST = ['Mới nhận', 'Đang làm', 'Chờ thông tin', 'Đang chỉnh sửa', 'Hoàn thành'];
 
-/**
- * Ô Tình trạng (datalist): trình duyệt chỉ gợi ý các mục khớp chữ đang có trong ô, nên ô đang ghi
- * "Mới nhận" thì bấm mũi tên chỉ thấy "Mới nhận". Khi bấm vào ô: tạm để trống (chữ cũ hiện mờ) để
- * thấy đủ danh sách; rời ô mà không chọn / gõ gì thì trả lại chữ cũ.
- */
-var STATUS_EVT = ' autocomplete="off" onfocus="stFocus(this)" onblur="stBlur(this)"';
-function stFocus(el){
-  if (!el.value) return;
-  el.dataset.old = el.value;
-  el.placeholder = el.value;
-  el.value = '';
-}
-function stBlur(el){
-  if (!el.value.trim() && el.dataset.old) el.value = el.dataset.old;
-  el.placeholder = '';
-}
-
-function statusDatalist(){
-  var seen = {};
-  STATUS_LIST.forEach(function(s){ seen[s] = 1; });
-  var extra = [];
-  DB.projects.forEach(function(p){
-    var st = p.status ? statusOf(p.status) : '';
-    if (st && !seen[st]){ seen[st] = 1; extra.push(st); }
-  });
-  return '<datalist id="wk_statusList">' + STATUS_LIST.concat(extra).map(function(s){
-    return '<option value="' + esc(s) + '">';
-  }).join('') + '</datalist>';
+/** Giữ nguyên tình trạng cũ nếu công trình có chữ riêng ngoài danh sách. */
+function statusSelect(id, current){
+  var key = statusOf(current).toLowerCase(), found = false;
+  var opts = STATUS_LIST.map(function(s){
+    var selected = s.toLowerCase() === key;
+    if (selected) found = true;
+    return '<option value="' + esc(s) + '"' + (selected ? ' selected' : '') + '>' + esc(s) + '</option>';
+  }).join('');
+  if (!found) opts += '<option value="' + esc(current) + '" selected>' + esc(current) + '</option>';
+  return '<select id="' + id + '" onchange="doneToggle(\'' + id.slice(0, 2) + '\')">' + opts + '</select>';
 }
 
 function catCmp(a, b){ return String(a).localeCompare(String(b), 'vi', { numeric: true }); }
@@ -1813,6 +2057,39 @@ function workRows(){
   });
 }
 
+var WK_WHO = '';   // lọc người phụ trách: '' tất cả | 'me' | 'none' | id
+function whoPass(r, who){
+  var a = String(r.assignee || '');
+  return !who || (who === 'none' ? !a : a === (who === 'me' ? String(ME.uid) : who));
+}
+function wkSetWho(w){ WK_WHO = WK_WHO === w ? '' : w; renderWork(); }
+
+/** Ô lọc người phụ trách + hàng nhãn "ai đang giữ bao nhiêu việc" (chỉ đếm việc chưa xong của tab đang xem). */
+function renderWho(list){
+  var sel = document.getElementById('wkWho'), cnt = {}, late = {};
+  list.forEach(function(r){
+    if (isDoneStatus(r.status) || r.folder_state === 'missing') return;
+    var k = String(r.assignee || '') || 'none', d = deliverInfo(r);
+    cnt[k] = (cnt[k] || 0) + 1;
+    if (d && d.late) late[k] = (late[k] || 0) + 1;
+  });
+  var used = {};
+  DB.projects.forEach(function(p){ if (p.assignee) used[String(p.assignee)] = 1; });
+  var ids = (DB.people || []).filter(function(p){ return p.active || used[p.id]; }).map(function(p){ return p.id; });
+  Object.keys(used).forEach(function(id){ if (ids.indexOf(id) < 0) ids.push(id); });
+  sel.innerHTML = '<option value="">Mọi người phụ trách</option><option value="me">👤 Việc của tôi</option><option value="none">Chưa giao</option>'
+    + ids.map(function(id){ return '<option value="' + esc(id) + '">' + esc(personName(id)) + '</option>'; }).join('');
+  sel.value = WK_WHO;
+  if (sel.value !== WK_WHO){ WK_WHO = ''; sel.value = ''; }
+  sel.classList.toggle('on', !!WK_WHO);
+  var chips = ids.filter(function(id){ return cnt[id]; }).sort(function(x, y){ return cnt[y] - cnt[x]; });
+  if (cnt.none) chips.push('none');
+  document.getElementById('wkLoad').innerHTML = chips.length ? '<span class="hint">Đang giữ:</span>' + chips.map(function(id){
+    return '<button type="button" class="who' + (WK_WHO === id ? ' on' : '') + (id === 'none' ? ' none' : '') + '" onclick="wkSetWho(\'' + esc(id) + '\')">'
+      + (id === 'none' ? 'Chưa giao' : esc(personName(id))) + ' <b>' + cnt[id] + '</b>' + (late[id] ? ' <i>' + late[id] + ' trễ</i>' : '') + '</button>';
+  }).join('') : '';
+}
+
 function renderWork(){
   var s = DB.settings || {};
   var fl = document.getElementById('wkFolder');
@@ -1829,7 +2106,9 @@ function renderWork(){
   var kw = (document.getElementById('wkSearch').value || '').trim().toLowerCase();
   var flt = document.getElementById('wkFilter').value;
   var pf = fillPartnerFilter('wkPartner');
+  renderWho(DB.projects.filter(function(r){ return all || (r.category || WK_NONE) === WK_CAT; }));
   var rows = workRows().filter(function(r){
+    if (!whoPass(r, WK_WHO)) return false;
     if (!all && (r.category || WK_NONE) !== WK_CAT) return false;
     if (!partnerPass(r, pf)) return false;
     if (flt === 'notdone' && isDoneStatus(r.status)) return false;   // còn đang làm / mới nhận…
@@ -1840,7 +2119,7 @@ function renderWork(){
     if (flt === 'nopartner' && r.partner_id) return false;
     if (flt === 'missing' && r.folder_state !== 'missing') return false;
     if (!kw) return true;
-    return [r.name, r.partner_name, r.partner_hint, r.note, r.request, statusOf(r.status)].some(function(v){
+    return [r.name, r.partner_name, r.partner_hint, r.note, r.request, statusOf(r.status), personName(r.assignee)].some(function(v){
       return String(v || '').toLowerCase().indexOf(kw) >= 0;
     });
   });
@@ -1880,7 +2159,7 @@ function renderWork(){
   rows.forEach(function(r){
     var c = r.category || '';
     if (all && c !== last){   // tab một loại việc thì không cần dòng nhóm
-      html += '<tr class="grp"><td colspan="11">' + esc(c ? catLabel(c) : 'Khác — thêm tay, không có thư mục Drive')
+      html += '<tr class="grp"><td colspan="10">' + esc(c ? catLabel(c) : 'Khác — thêm tay, không có thư mục Drive')
         + ' · ' + counts[c] + ' công trình</td></tr>';
       last = c;
     }
@@ -1896,36 +2175,36 @@ function renderWork(){
     html += '<tr class="' + (gone ? 'gone' : '') + '" data-id="' + r.id + '"'
       + ' onclick="pick(\'tblWork\',' + r.id + ',event)" ondblclick="workDlg(' + r.id + ')">'
       + '<td class="stt">' + (r.ord === null || r.ord === undefined ? '' : r.ord) + '</td>'
-      + '<td><b>' + esc(r.name) + '</b>' + (r.request ? ' <span title="Yêu cầu của đối tác: ' + esc(r.request) + '">📋</span>' : '') + (r.permit === '1' ? ' <span class="chip blue" title="Có xin phép xây dựng">XPXD</span>' : '')
+      + '<td class="nm"><b>' + esc(r.name) + '</b>' + (r.request ? ' <span title="Yêu cầu của đối tác: ' + esc(r.request) + '">📋</span>' : '') + (r.permit === '1' ? ' <span class="chip blue" title="Có xin phép xây dựng">XPXD</span>' : '')
       + (gone ? ' <span class="chip red">thư mục đã xóa</span>'
           + (isAdmin() ? ' <button class="btn sm danger" title="Xóa hẳn công trình này khỏi phần mềm"'
               + ' onclick="event.stopPropagation();delProject(' + r.id + ')" ondblclick="event.stopPropagation()">🗑 Xóa</button>' : '')
         : '') + '</td>'
-      + '<td class="mid">' + partner + '</td>'
-      + '<td class="mid">' + recvCell(r) + '</td>'
-      + '<td class="num">' + (num(r.area) ? '<b>' + dienTichVn(r.area) + '</b>'
+      + '<td class="mid" data-l="Đối tác">' + partner + '</td>'
+      + '<td class="mid" data-l="Đã nhận / Hạn">' + recvCell(r) + '</td>'
+      + '<td class="num" data-l="Diện tích (m²)">' + (num(r.area) ? '<b>' + dienTichVn(r.area) + '</b>'
                                           : (doneNoArea(r) ? '<span class="chip red" title="Công trình đã xong — nhập diện tích để tính tiền">⚠️ Xong · chưa nhập</span>'
                                                            : '<span class="chip amber">chưa nhập</span>')) + '</td>'
-      + '<td class="mid">' + st + '</td>'
-      + '<td class="mid">' + (ps || '—') + '</td>'
-      + '<td class="mid" style="font-size:12px">' + esc(r.updated_by || '')
-      + (r.updated_at ? '<br><span class="hint">' + fmtStamp(r.updated_at) + '</span>' : '') + '</td>'
-      + '<td>' + esc(r.note) + '</td>'
-      + '<td class="mid">' + (r.drive_id ? '<a href="' + folderUrl(r.drive_id) + '" target="_blank" rel="noopener"'
-          + ' onclick="event.stopPropagation()" title="Mở thư mục trên Drive">📁</a>' : '') + '</td>'
-      + '<td class="mid">' + (r.drive_id ? localBtn(r) : '') + '</td></tr>';
+      + '<td class="mid" data-l="Tình trạng">' + st + (r.updated_at ? '<br><span class="hint upd" title="Lần cập nhật gần nhất">' + esc(r.updated_by || '')
+          + '<br>' + fmtStamp(r.updated_at) + '</span>' : '') + '</td>'
+      + '<td class="mid" data-l="Phụ trách">' + (r.assignee ? '<b>' + esc(personName(r.assignee)) + '</b>' : '<span class="hint">Chưa giao</span>') + '</td>'
+      + '<td class="mid' + (ps ? '' : ' nil') + '" data-l="Phát sinh">' + (ps || '—') + '</td>'
+      + noteCell(r.note)
+      + '<td class="mid' + (r.drive_id ? '' : ' nil') + '" data-l="Thư mục">' + (r.drive_id ? '<a href="' + folderUrl(r.drive_id) + '" target="_blank" rel="noopener"'
+          + ' onclick="event.stopPropagation()" title="Mở thư mục trên Drive">📁</a> ' + localBtn(r) : '') + '</td></tr>';
   });
   document.querySelector('#tblWork tbody').innerHTML = html
-    || '<tr><td colspan="11" class="empty">' + (DB.projects.length ? 'Không có công trình nào khớp bộ lọc.'
+    || '<tr><td colspan="10" class="empty">' + (DB.projects.length ? 'Không có công trình nào khớp bộ lọc.'
        : 'Chưa có công trình. ' + (isAdmin() ? 'Vào Thiết lập → Thư mục Google Drive để liên kết thư mục.'
                                              : 'Bấm “Đồng bộ Drive” để lấy danh sách.')) + '</td></tr>';
   if (SEL.tblWork) pick('tblWork', SEL.tblWork);
 }
 
 /** Số ngày từ lúc đối tác gửi (ngày tạo thư mục công trình / ngày nhận) đến hôm nay. */
-function daysSince(iso){
-  if (!iso || !TODAY) return null;
-  var a = new Date(String(iso).slice(0, 10) + 'T00:00:00'), b = new Date(TODAY + 'T00:00:00');
+function daysSince(iso){ return daysBetween(iso, TODAY); }
+function daysBetween(from, to){
+  if (!from || !to) return null;
+  var a = new Date(String(from).slice(0, 10) + 'T00:00:00'), b = new Date(String(to).slice(0, 10) + 'T00:00:00');
   if (isNaN(a) || isNaN(b)) return null;
   return Math.round((b - a) / 86400000);
 }
@@ -2006,7 +2285,19 @@ function wkShowLate(){
   renderWork();
 }
 
-function isDoneStatus(st){ return /ho[àa]n th[àa]nh|đ[ãa] g[ửu]i|xong|^ok$/i.test(String(st || '')); }
+/** Ô ngày hoàn thành chỉ hiện khi đã xong; vừa chọn xong thì điền sẵn hôm nay. */
+function doneField(prefix, p){
+  return '<label class="fld' + (isDoneStatus(p.status) ? '' : ' hidden') + '" id="' + prefix + '_doneWrap"><span>✅ Ngày hoàn thành</span>'
+    + '<input type="date" id="' + prefix + '_done" value="' + esc(p.done_date || '') + '"></label>';
+}
+function doneToggle(prefix){
+  var on = isDoneStatus(document.getElementById(prefix + '_status').value), el = document.getElementById(prefix + '_done');
+  var wrap = document.getElementById(prefix + '_doneWrap');
+  if (on && wrap.classList.contains('hidden') && !el.value) el.value = TODAY;
+  wrap.classList.toggle('hidden', !on);
+}
+
+function isDoneStatus(st){ return /^(da )?(hoan thanh|xong|gui)( |$)|^ok$/.test(viKey(st)); }
 function recvCell(r){
   var d = daysSince(r.create_date);
   if (d === null) return deliverChip(r) || '<span class="hint">—</span>';
@@ -2014,6 +2305,8 @@ function recvCell(r){
   var cls = done ? 'gray' : d <= 3 ? 'green' : d <= 7 ? 'amber' : 'red';
   // đã xong / đã gửi bản vẽ: không đếm ngày nữa, ghi rõ "✓ Xong" để khỏi lẫn với nhãn đang chờ
   var txt = done ? '✓ Xong' : d <= 0 ? 'Hôm nay' : d + ' ngày';
+  if (done && r.done_date) return '<span class="chip days gray" title="Nhận ' + vn(r.create_date) + ', hoàn thành ' + vn(r.done_date) + '">✓ Xong</span>'
+    + '<br><span class="hint" style="font-size:11px">' + vn(r.done_date) + '</span>';
   var dc = deliverChip(r);
   return '<span class="chip days ' + cls + '" title="Nhận hồ sơ ngày ' + vn(r.create_date) + '">' + txt + '</span>'
     + '<br>' + (dc ? '<span style="display:inline-block;margin-top:3px">' + dc + '</span>'
@@ -2039,6 +2332,9 @@ function workDlg(id){
     advances: [],
     reports: isThamTra(p) ? reportsOf(p.id).map(function(r){ return { number: r.number, report_date: r.report_date }; }) : null,
   };
+  var fields = ['partner_id', 'area', 'status', 'create_date', 'deliver_date', 'assignee', 'done_date'];
+  if (!PD.reports) fields = fields.concat(['permit', 'note', 'request']);
+  PD.base = JSON.parse(JSON.stringify(projectBaseSnapshot(p, fields)));
   if (PD.reports && !PD.reports.length) PD.reports.push({ number: '', report_date: '' });
   var info = [p.category ? catLabel(p.category) : '', partnerName(p.partner_id) || (p.partner_hint ? p.partner_hint + '?' : '')]
     .filter(String).map(esc).join(' · ');
@@ -2061,16 +2357,15 @@ function workDlg(id){
       + '<div><label class="fld"><span>Tổng diện tích sàn (m²)</span>'
       + '<input type="text" inputmode="decimal" id="pj_area" value="' + (num(p.area) ? dienTichVn(p.area) : '') + '"></label>'
       + '<button class="btn sm primary" onclick="pjOpenFloors()" id="pj_floorBtn" style="margin:-4px 0 6px"></button></div>'
-      + '<label class="fld"><span>Tình trạng</span>'
-      + '<input type="text" id="wk_status" list="wk_statusList"' + STATUS_EVT + ' value="' + esc(statusOf(p.status)) + '">'
-      + statusDatalist() + '</label>'
+      + '<label class="fld"><span>Tình trạng</span>' + statusSelect('wk_status', p.status) + '</label>'
       + '</div>'
       + '<div class="grid3 wk-row"><label class="fld"><span>📥 Ngày nhận hồ sơ</span>'
       + '<input type="date" id="wk_recv" value="' + esc(p.create_date || '') + '"'
       + ' title="Mặc định là ngày tạo thư mục. Khách gửi đủ thông tin muộn hơn thì sửa lại."></label>'
-      + '<label class="fld"><span>⏰ Hạn giao bản vẽ</span>'
+      + '<label class="fld"><span>⏰ Hạn giao bản vẽ ' + deliverChip(p) + '</span>'
       + '<input type="date" id="wk_deliver" value="' + esc(p.deliver_date || '') + '"></label>'
-      + '<div class="fld" style="align-self:end;padding-bottom:8px">' + (deliverChip(p) || '<span class="hint">Chưa đặt hạn</span>') + '</div></div>'
+      + '<label class="fld"><span>👤 Người phụ trách</span>' + assigneeSelect('wk_assignee', p.assignee) + '</label>'
+      + doneField('wk', p) + '</div>'
       + '<p class="hint" style="margin:-6px 0 8px">Ngày nhận hồ sơ mặc định là ngày tạo thư mục — khách gửi đủ thông tin muộn hơn thì sửa lại cho đúng.</p>'
       + (PD.reports ? '</div>' : '<label class="chk chk-box"><input type="checkbox" id="wk_permit"' + (p.permit === '1' ? ' checked' : '') + '>'
       + ' <span><b>Có xin phép xây dựng</b><small>' + (isAdmin()
@@ -2262,12 +2557,16 @@ function wkDelArising(aid){
 }
 
 function wkSave(){
+  var pd = PD;
   var rec = {
     id: PD.id,
     partner_id: document.getElementById('wk_partner').value || '',
-    area: docSo(document.getElementById('pj_area').value),
+    area: docDt(document.getElementById('pj_area').value),
     status: document.getElementById('wk_status').value,
+    assignee: document.getElementById('wk_assignee').value,
+    done_date: document.getElementById('wk_done').value,
     floors: PD.floors,
+    base: PD.base,
   };
   var pm = document.getElementById('wk_permit'), nt = document.getElementById('wk_note');
   if (pm) rec.permit = pm.checked;      // Thẩm tra không có 2 ô này
@@ -2287,7 +2586,7 @@ function wkSave(){
     var back = SAT_BACK !== null && String(SAT_BACK) === String(rec.id);
     SAT_BACK = null;
     if (back && !document.querySelector('.mask.on')) satDlg();   // mở từ danh sách nhắc thứ 7: hiện tiếp các nhà còn lại
-  }).catch(fail);
+  }).catch(function(e){ projectSaveError(e, pd, workDlg); });
 }
 
 /* ==================================================== LỊCH SỬ SỬA */
@@ -2535,6 +2834,7 @@ function renderSheet(){
   var off = TS.kind === 'off', d = TS.data;
   if (!d) return;
   document.getElementById('tsTitle').textContent = off ? 'Chấm công' : 'Tăng ca';
+  document.querySelectorAll('#tsTabs button').forEach(function(b){ b.classList.toggle('on', b.dataset.kind === TS.kind); });
   document.getElementById('tsSub').textContent = off
     ? 'Nghỉ buổi nào thì bấm vào ô buổi đó để chấm OFF (ngày nào trong tháng cũng chấm được). Lương chỉ trừ số buổi OFF.'
     : 'Bấm ô Sáng / Chiều / Tối vào buổi đã tăng ca. Mỗi ô là một buổi.';
@@ -3176,7 +3476,7 @@ function areaDel(i){ AREA_ROWS.splice(i, 1); renderArea(); }
 function areaReset(){ AREA_ROWS = [newFloor(1)]; renderArea(); }
 
 function areaEdit(i, key, val){
-  AREA_ROWS[i][key] = key === 'name' ? val : docSo(val);
+  AREA_ROWS[i][key] = key === 'name' ? val : key === 'area' ? docDt(val) : docSo(val);
   if (key === 'length' || key === 'width'){
     AREA_ROWS[i].area = AREA_ROWS[i].length * AREA_ROWS[i].width;
   }
@@ -3591,18 +3891,19 @@ function doImport(){
 
 /* ==================================================== HỘP THOẠI CHUNG
 
-   Hai lớp DOM riêng biệt thay vì một lớp dùng chung: hộp thoại lồng (thêm tạm ứng,
+   Các lớp DOM riêng biệt thay vì một lớp dùng chung: hộp thoại lồng (thêm tạm ứng,
    bảng tầng) mở ở lớp 2, nhờ vậy form công trình ở lớp 1 vẫn còn sống — người dùng
    gõ dở tên/diện tích rồi mở bảng tầng thì quay ra vẫn còn nguyên.
-   `cfg.nested = true` -> mở ở lớp 2. closeDlg() luôn đóng lớp trên cùng.          */
+   `cfg.nested = true` -> mở ở lớp 2; dùng lớp 3 khi báo xung đột từ bảng tầng.
+   closeDlg() luôn đóng lớp trên cùng.          */
 
 function dlgIds(lvl){
-  return lvl === 2
-    ? { mask: 'mask2', dlg: 'dlg2', title: 'dlg2Title', body: 'dlg2Body', foot: 'dlg2Foot' }
-    : { mask: 'mask', dlg: 'dlg', title: 'dlgTitle', body: 'dlgBody', foot: 'dlgFoot' };
+  var suffix = lvl === 1 ? '' : String(lvl), dlg = 'dlg' + suffix;
+  return { mask: 'mask' + suffix, dlg: dlg, title: dlg + 'Title', body: dlg + 'Body', foot: dlg + 'Foot' };
 }
 
 function topLevel(){
+  if (document.getElementById('mask3').classList.contains('on')) return 3;
   return document.getElementById('mask2').classList.contains('on') ? 2 : 1;
 }
 
@@ -3632,7 +3933,7 @@ function dragDlg(dlgId){
 }
 
 function openDlg(cfg){
-  var lvl = cfg.nested ? 2 : 1;
+  var lvl = cfg.nested === 3 ? 3 : (cfg.nested ? 2 : 1);
   var id = dlgIds(lvl);
   document.getElementById(id.dlg).classList.toggle('wide', !!cfg.wide);
   document.getElementById(id.title).innerHTML = cfg.title;

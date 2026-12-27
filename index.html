@@ -89,15 +89,14 @@
     <div class="navsec">Công việc</div>
     <div id="navWork" class="navgroup"></div>
     <div class="navsec">Nhân sự</div>
-    <button class="navbtn" data-page="sheet" data-kind="off" onclick="openSheet('off')"><i class="ic">🕘</i><span class="lb">Chấm công</span></button>
-    <button class="navbtn" data-page="sheet" data-kind="ot" onclick="openSheet('ot')"><i class="ic">🌙</i><span class="lb">Tăng ca</span></button>
+    <button class="navbtn" data-page="sheet" data-kind="off" onclick="openSheet('off')"><i class="ic">🕘</i><span class="lb" id="navSheetLb">Chấm công</span></button>
+    <button class="navbtn staff-only" data-page="sheet" data-kind="ot" onclick="openSheet('ot')"><i class="ic">🌙</i><span class="lb">Tăng ca</span></button>
     <button class="navbtn admin-only" data-page="payroll" data-kind="pay" onclick="openPayroll()"><i class="ic">💵</i><span class="lb">Bảng lương</span></button>
     <div class="navsec admin-only">Quản lý</div>
     <button class="navbtn admin-only" data-page="arisings"><i class="ic">🧾</i><span class="lb">Phát sinh</span><span class="navbadge" id="arBadge"></span></button>
     <button class="navbtn admin-only" data-page="projects"><i class="ic">🏗️</i><span class="lb">Công trình</span></button>
     <button class="navbtn admin-only" data-page="docs" onclick="setTimeout(renderDocs,0)"><i class="ic">📝</i><span class="lb">Báo giá &amp; Hợp đồng</span></button>
     <button class="navbtn admin-only" data-page="debt"><i class="ic">💰</i><span class="lb">Công nợ</span></button>
-    <button class="navbtn admin-only" data-page="history"><i class="ic">📜</i><span class="lb">Lịch sử sửa</span></button>
     <button class="navbtn staff-only" data-page="area"><i class="ic">📐</i><span class="lb">Tính diện tích</span></button>
     <button class="navbtn admin-only" data-page="partners"><i class="ic">🤝</i><span class="lb">Đối tác</span></button>
     <button class="navbtn" data-page="settings"><i class="ic">⚙️</i><span class="lb" id="navSettingsLb">Thiết lập</span></button>
@@ -120,11 +119,13 @@
         <button class="btn primary" onclick="reloadAll()">↻ Làm mới</button>
       </div>
 
+      <div class="todos" id="todoBox"></div>
+
       <div class="cards">
         <div class="card"><div class="t">Số công trình</div><div class="v" id="c_count">0</div></div>
         <div class="card blue"><div class="t">Tổng thành tiền</div><div class="v" id="c_amount">0 đ</div></div>
         <div class="card green"><div class="t">Đã tạm ứng</div><div class="v" id="c_adv">0 đ</div></div>
-        <div class="card red"><div class="t">Còn phải thu</div><div class="v" id="c_remain">0 đ</div></div>
+        <div class="card red"><div class="t">Còn phải thu (tất cả các năm)</div><div class="v" id="c_remain">0 đ</div></div>
       </div>
 
       <div class="panel hidden" style="margin-bottom:14px" id="duePanelWrap">
@@ -150,14 +151,28 @@
         </div>
       </div>
 
-      <div class="chartrow">
-        <div class="panel">
-          <h3>Đối tác chưa thanh toán (còn phải thu)</h3>
-          <div class="donutbox"><div id="debtDonut"></div><ul class="legend" id="debtLegend"></ul></div>
+      <div class="panel" id="progPanel" style="margin-bottom:14px">
+        <h3>Tiến độ theo người phụ trách</h3>
+        <div class="tablewrap" style="max-height:none;box-shadow:none;border:0">
+          <table id="tblProg">
+            <thead><tr><th>Người phụ trách</th><th class="mid">Đang giữ</th><th class="mid">Trễ hạn</th>
+              <th class="mid" title="Hoàn thành trong khoảng thời gian đang chọn">Đã xong</th>
+              <th class="mid" title="Tính trên công trình có đặt hạn giao">Đúng hạn</th>
+              <th class="mid" title="Trung bình từ ngày nhận đến ngày hoàn thành">Số ngày làm</th></tr></thead>
+            <tbody></tbody>
+          </table>
         </div>
-        <div class="panel">
-          <h3>Đối tác (theo tổng giá trị công trình)</h3>
-          <div class="donutbox"><div id="topDonut"></div><ul class="legend" id="topLegend"></ul></div>
+        <p class="hint">Đang giữ, Trễ hạn: tính đến hôm nay. Các cột còn lại: công trình có ngày hoàn thành trong khoảng thời gian đang chọn.</p>
+      </div>
+
+      <div class="chartrow">
+        <div class="panel" id="debtPanel">
+          <h3>Đối tác chưa thanh toán (tất cả các năm)</h3>
+          <ul class="hbars" id="debtBars"></ul>
+        </div>
+        <div class="panel" id="topPanel">
+          <h3>Đối tác theo giá trị công trình</h3>
+          <ul class="hbars" id="topBars"></ul>
         </div>
       </div>
 
@@ -180,6 +195,7 @@
         <input type="text" class="grow" id="wkSearch" placeholder="Tìm công trình, đối tác, ghi chú…"
                oninput="renderWork()">
         <select id="wkPartner" class="pfilter" onchange="renderWork()" title="Lọc theo đối tác"></select>
+        <select id="wkWho" class="pfilter" onchange="WK_WHO=this.value;renderWork()" title="Lọc theo người phụ trách"></select>
         <select id="wkFilter" style="width:auto" onchange="renderWork()">
           <option value="">Tất cả</option>
           <option value="notdone">Chưa xong</option>
@@ -191,19 +207,20 @@
         </select>
       </div>
       <p class="hint" id="wkSync" style="margin:-4px 0 10px"></p>
+      <div class="wholist" id="wkLoad"></div>
       <div class="warnbar hidden" id="wkLate" onclick="wkShowLate()"></div>
       <div class="warnbar hidden" id="wkWarn" onclick="wkShowDoneNoArea()"></div>
       <div class="tablewrap">
-        <table id="tblWork">
-          <thead><tr><th class="stt">STT</th><th>Công trình</th><th class="mid">Đối tác</th>
+        <table id="tblWork" class="cardable">
+          <thead><tr><th class="stt">STT</th><th class="nm">Công trình</th><th class="mid">Đối tác</th>
             <th class="mid" title="Số ngày kể từ khi đối tác gửi: xanh ≤ 3 ngày, vàng 4–7 ngày, đỏ quá 7 ngày; ✓ Xong = đã hoàn thành. Dòng dưới: hạn giao bản vẽ (đỏ = trễ, vàng = còn ≤ 3 ngày)">Đã nhận / Hạn giao</th>
             <th class="num">Diện tích (m²)</th><th class="mid">Tình trạng</th>
-            <th class="mid">Phát sinh</th><th class="mid">Cập nhật</th><th>Ghi chú</th>
-            <th class="mid">Drive</th><th class="mid" title="Mở thư mục đồng bộ trên máy tính này">Máy tính</th></tr></thead>
+            <th class="mid">Phụ trách</th><th class="mid">Phát sinh</th><th>Ghi chú</th>
+            <th class="mid" title="📁 mở trên Google Drive · 💻 mở thư mục trên máy tính này">Thư mục</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
-      <p class="hint">Bấm đúp vào một dòng để nhập diện tích, tình trạng, ghi chú và phát sinh.</p>
+      <p class="hint">Bấm đúp vào một dòng (điện thoại: chạm một lần) để nhập diện tích, tình trạng, ghi chú và phát sinh.</p>
     </section>
 
     <!-- ------------------------------------------------------- PHÁT SINH (QUẢN LÝ) -->
@@ -211,6 +228,8 @@
       <div class="phead">
         <div><h1>Lịch sử sửa</h1>
           <p>Ai sửa công trình nào, lúc nào, đổi gì — mới nhất ở trên</p></div>
+        <div class="grow"></div>
+        <button class="btn" onclick="go('settings')">‹ Về Thiết lập</button>
       </div>
       <div class="toolbar">
         <input type="search" id="hsSearch" placeholder="Tìm theo công trình, nội dung…" oninput="renderHistory()" style="flex:1;min-width:180px">
@@ -269,6 +288,10 @@
           <button class="btn" onclick="tsMonth(1)" title="Tháng sau">▶</button>
           <button class="btn sm" onclick="tsMonth(0)">Tháng này</button>
         </div>
+      </div>
+      <div class="segtabs admin-only" id="tsTabs">
+        <button type="button" data-kind="off" onclick="openSheet('off')">🕘 Chấm công (OFF)</button>
+        <button type="button" data-kind="ot" onclick="openSheet('ot')">🌙 Tăng ca</button>
       </div>
       <div class="toolbar">
         <label id="tsUserLb" style="font-weight:600">Nhân viên:</label>
@@ -395,19 +418,23 @@
         <input type="text" class="grow" id="prSearch" placeholder="Tìm theo tên công trình hoặc đối tác…"
                oninput="renderProjects()">
         <select id="prPartner" class="pfilter" onchange="renderProjects()" title="Lọc theo đối tác"></select>
-        <button class="btn primary" onclick="dupProject()">⧉ Nhân bản</button>
+        <select id="prFilter" style="width:auto" onchange="renderProjects()">
+          <option value="">Tất cả</option>
+          <option value="noprice">Chưa có giá</option>
+          <option value="debt">Còn phải thu</option>
+        </select>
+        <button class="btn" onclick="dupProject()">⧉ Nhân bản</button>
         <button class="btn" onclick="exportSheet('projects')">⬇ Xuất Excel</button>
         <button class="btn" onclick="editProject()">Sửa / Tạm ứng</button>
         <button class="btn danger" onclick="delProject()">Xóa</button>
         <button class="btn primary" onclick="addProject()">+ Thêm công trình</button>
       </div>
       <div class="tablewrap">
-        <table id="tblProjects">
-          <thead><tr><th class="stt">#</th><th data-k="name">Công trình</th>
+        <table id="tblProjects" class="cardable">
+          <thead><tr><th class="stt">#</th><th data-k="name" class="nm">Công trình</th>
             <th data-k="partner_name" class="mid">Đối tác</th>
-            <th data-k="area" class="mid">Diện tích</th>
-            <th data-k="unit_price" class="mid">Đơn giá</th>
-            <th data-k="factor" class="mid">Hệ số</th>
+            <th data-k="area" class="num">Diện tích</th>
+            <th data-k="unit_price" class="num">Đơn giá</th>
             <th data-k="permit_fee" class="num">Xin phép XD</th>
             <th data-k="_arising" class="num">Phát sinh</th>
             <th data-k="_amount" class="num">Thành tiền</th>
@@ -428,23 +455,28 @@
         <label style="font-weight:600">🔍 Đối tác:</label>
         <select id="debtPartner" style="width:auto;min-width:220px" onchange="renderDebt()"></select>
         <div class="grow"></div>
-        <button class="btn primary" onclick="debtSelectAll()">☑ Chọn tất cả</button>
+        <label class="chk debt-all"><input type="checkbox" id="debtAll" onchange="debtSelectAll(this.checked)"> Chọn tất cả</label>
+        <span class="hint" id="debtSelInfo" style="margin:0"></span>
+        <button class="btn" onclick="debtMsgDlg()">📋 Tin nhắn nhắc nợ</button>
         <button class="btn success" onclick="debtMarkPaid()">✔ Đã thanh toán hết</button>
         <button class="btn" onclick="exportSheet('debt')">⬇ Xuất Excel</button>
-        <button class="btn violet-btn" onclick="payByExportDlg()">💳 Thanh toán theo file đã xuất</button>
+        <button class="btn" onclick="payByExportDlg()">💳 Thanh toán theo file đã xuất</button>
       </div>
       <div class="cards" id="agingCards"></div>
+      <div class="wholist" id="debtAges"></div>
+      <div id="debtNoPrice"></div>
       <div class="tablewrap">
-        <table id="tblDebt">
-          <thead><tr><th class="stt">#</th><th data-k="name">Công trình</th>
+        <table id="tblDebt" class="cardable">
+          <thead><tr><th class="ck"></th><th data-k="name" class="nm">Công trình</th>
             <th data-k="partner" class="mid">Đối tác</th>
+            <th data-k="age" class="mid" title="Số ngày từ khi hoàn thành công trình. Dấu ≈: chưa ghi ngày hoàn thành nên tạm tính từ ngày nhận">Tuổi nợ</th>
             <th data-k="amount" class="num">Thành tiền</th>
             <th data-k="advanced" class="num">Đã thu</th>
             <th data-k="remain" class="num">Còn phải thu</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
-      <p class="hint">Bấm để chọn, giữ Ctrl bấm thêm để chọn nhiều dòng. Bấm đúp để mở công trình.</p>
+      <p class="hint">Tích ô đầu dòng để chọn nhiều công trình. Bấm đúp (điện thoại: chạm một lần) để mở công trình.</p>
     </section>
 
     <!-- ------------------------------------------------------- THIẾT LẬP -->
@@ -454,7 +486,7 @@
         <div><h1>Báo giá &amp; Hợp đồng</h1>
           <p>Nhập một lần → báo giá, hợp đồng thiết kế, hợp đồng giám sát. In / lưu PDF / tải Word / chép tin nhắn Zalo</p></div>
         <div class="grow"></div>
-        <button class="btn primary" onclick="dqList()">📂 Đã lập</button>
+        <button class="btn" onclick="dqList()">📂 Đã lập</button>
         <button class="btn" onclick="dqCfgDlg()">⚙ Bảng giá gói &amp; thông tin</button>
       </div>
       <div class="dqwrap">
@@ -535,6 +567,8 @@
 
     <section class="page" id="page-settings">
       <div class="phead"><div><h1 id="stTitle">Thiết lập</h1><p id="stSub">Tài khoản, cảnh báo, sao lưu và dữ liệu</p></div></div>
+
+      <button type="button" class="linkrow admin-only" onclick="go('history')"><span>📜 <b>Lịch sử sửa</b> — ai sửa công trình nào, lúc nào, đổi gì</span><span>Xem ›</span></button>
 
       <div class="panel" style="margin-bottom:16px">
         <h3>Thư mục trên máy tính này</h3>
@@ -675,6 +709,11 @@
   <div class="dlghead" title="Cầm kéo để di chuyển"><h2 id="dlg2Title"></h2><button type="button" class="dlgx" onclick="closeDlg()" title="Đóng (Esc)" aria-label="Đóng">✕</button></div>
   <div class="body" id="dlg2Body"></div>
   <div class="foot" id="dlg2Foot"></div>
+</div></div>
+<div class="mask lv3" id="mask3"><div class="dlg" id="dlg3">
+  <div class="dlghead" title="Cầm kéo để di chuyển"><h2 id="dlg3Title"></h2><button type="button" class="dlgx" onclick="closeDlg()" title="Đóng (Esc)" aria-label="Đóng">✕</button></div>
+  <div class="body" id="dlg3Body"></div>
+  <div class="foot" id="dlg3Foot"></div>
 </div></div>
 
 <script src="js/config.js"></script>

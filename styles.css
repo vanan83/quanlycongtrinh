@@ -167,7 +167,6 @@ td.stt{text-align:center;color:var(--muted);width:48px;font-weight:600;font-vari
 .legend .dot{width:9px;height:9px;border-radius:50%;flex:0 0 9px;margin-top:5px}
 .legend .nm{flex:1;min-width:0;word-break:break-word}
 .legend .sub{color:var(--muted);font-size:11px}
-.donutbox{display:flex;gap:14px;align-items:center}
 .alerts{list-style:none;margin:0;padding:0;max-height:190px;overflow:auto}
 .alerts li{padding:8px 11px;border-radius:8px;margin-bottom:6px;font-size:13px;cursor:pointer}
 .alerts li.lv2{background:var(--row-bad);border-left:3px solid var(--red)}
@@ -179,6 +178,7 @@ td.stt{text-align:center;color:var(--muted);width:48px;font-weight:600;font-vari
   align-items:flex-start;justify-content:center;padding:28px 14px;overflow:auto}
 .mask.on{display:flex}
 .mask.lv2{z-index:70;background:rgba(9,22,44,.35)}
+.mask.lv3{z-index:80;background:rgba(9,22,44,.35)}
 .dlg{background:#fff;border-radius:14px;width:100%;max-width:580px;box-shadow:0 28px 70px rgba(5,18,40,.38);
   animation:pop .16s ease-out;overflow:hidden}
 .dlg.wide{max-width:880px}
@@ -298,7 +298,6 @@ tbody tr.gone td{color:#9AA7B6}
   .phead h1{font-size:22px}
   .grid2,.grid3{grid-template-columns:1fr}
   .tablewrap{max-height:none}
-  .donutbox{flex-direction:column;align-items:stretch}
   .dlg .body{max-height:none}
 }
 
@@ -354,7 +353,7 @@ label.fld > span{color:#2E4567}
 #tblProjects td:nth-child(2),#tblDebt td:nth-child(2),#tblWork td:nth-child(2),
 #tblArisings td:nth-child(3),#tblRecent td:first-child{min-width:210px}
 #tblPartners td:nth-child(2){min-width:140px}
-#tblProjects td:last-child,#tblWork td:nth-child(8),#tblPartners td:last-child{min-width:170px;max-width:320px;
+#tblPartners td:last-child{min-width:170px;max-width:320px;
   white-space:normal;line-height:1.4;font-size:12.5px;color:#4A5D78}
 #tblProjects td.mid,#tblProjects td.num{white-space:nowrap}
 /* Thẻ tuổi nợ: nhãn cao bằng nhau để số tiền thẳng hàng */
@@ -430,6 +429,8 @@ tbody tr.ps:hover{background:#EEE5FF !important}
 .alerts li.more{background:#EEF3FA;color:var(--blue);font-weight:600;text-align:center}
 #agingCards{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
 #agingCards .card .t{min-height:0}
+.no-price-note{white-space:normal;text-align:left}
+#debtNoPrice .no-price-note{margin-bottom:12px}
 
 /* ============================================================ THANH BÊN TRÁI — sáng hơn, mục đang chọn nổi bật (như bản desktop) */
 #sidebar{background:linear-gradient(180deg,#0F4A8A 0%,#0C3C73 55%,#0A3263 100%);color:#E6EEF8}
@@ -971,3 +972,96 @@ table.dqlist .s-m{display:none}
 #wk_request, #pj_request { background: #FFF8DB; border-color: #F0D78C; color: #4A3B10; }
 #wk_request:focus, #pj_request:focus { background: #FFF4C7; border-color: #E0B84A; box-shadow: 0 0 0 3px rgba(240, 190, 60, .22); }
 #wk_request::placeholder, #pj_request::placeholder { color: #B09A5C; }
+
+/* ============================================================ 27/12/2026 — Tổng quan mới, bảng gọn, thẻ điện thoại */
+/* Khung trên trang: tiêu đề nền trắng chữ xanh (dải xanh đậm chỉ còn ở menu, đầu bảng và hộp thoại) */
+.panel > h3:first-child{background:#fff;color:var(--navy);border-bottom:1px solid var(--line)}
+.panel > h3:first-child::before{width:4px;height:16px;border-radius:2px;box-shadow:none}
+.panel .sect > h4{background:#F4F7FB;color:var(--navy);border-bottom:1px solid #DCE6F2}
+
+.todos{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+.todo{display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;border-radius:12px;cursor:pointer;
+  border:1px solid var(--line);background:#fff;font:inherit;color:var(--ink)}
+.todo > b{min-width:42px;height:42px;padding:0 8px;border-radius:10px;display:grid;place-items:center;font-size:19px;font-weight:800}
+.todo span{font-weight:700;font-size:13px;line-height:1.35;min-width:0}
+.todo small{display:block;font-weight:500;font-size:11.5px;color:var(--muted)}
+.todo.red > b{background:#FDE3E5;color:#A92530} .todo.amber > b{background:#FFF0C9;color:#875B00} .todo.ok > b{background:#DBF4E6;color:#0B6B3F}
+.todo:hover{border-color:#9DBCE6;background:#F7FAFF}
+
+.hbars{list-style:none;margin:0;padding:0}
+.hbars li{padding:7px 6px;border-radius:8px}
+.hbars li.click{cursor:pointer} .hbars li.click:hover{background:#F0F5FC}
+.hb-top{display:flex;justify-content:space-between;gap:12px;font-size:13px;margin-bottom:5px}
+.hb-top b{white-space:nowrap}
+.hb-track{height:8px;border-radius:5px;background:#EDF1F6;overflow:hidden}
+.hb-track i{display:block;height:100%;border-radius:5px}
+.hbars small{color:var(--muted);font-size:11.5px}
+.chartrow > .panel.hidden + .panel,.chartrow > .panel:has(+ .panel.hidden){grid-column:1/-1}
+#tblProg tr.sumrow td{font-weight:700;background:#F4F7FB;cursor:default}
+
+/* Nhãn bấm được: ai giữ việc, nhóm tuổi nợ */
+.wholist{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:0 0 12px}
+.wholist:empty{display:none}
+.wholist .hint{margin:0}
+.who{border:1px solid #CFDCEC;background:#fff;border-radius:999px;padding:5px 12px;font:600 12.5px var(--font);color:#24406A;cursor:pointer}
+.who i{font-style:normal;color:var(--red)}
+.who.none{border-style:dashed}
+.who:hover:not(:disabled){border-color:var(--blue)}
+.who.on{background:#EAF2FE;border-color:var(--blue);color:var(--blue-dark);box-shadow:inset 0 0 0 1px var(--blue)}
+.who:disabled{opacity:.5;cursor:default}
+.who.age-red b{color:#A92530} .who.age-amber b{color:#875B00} .who.age-green b{color:#0B6B3F}
+
+.linkrow{display:flex;justify-content:space-between;gap:12px;width:100%;margin:0 0 16px;padding:13px 18px;border-radius:12px;
+  border:1px solid var(--line);background:#fff;font:inherit;color:var(--navy);text-align:left;cursor:pointer}
+.linkrow:hover{border-color:var(--blue);background:#F7FAFF}
+#tsTabs{max-width:380px}
+.debt-all{margin:0;font-weight:600;white-space:nowrap}
+td.ck,th.ck{width:44px;text-align:center;padding:0 !important}
+td.ck label{display:grid;place-items:center;min-height:42px;cursor:pointer}
+td.ck input,.debt-all input{width:18px;height:18px;margin:0}
+
+/* Bảng vừa màn hình laptop: ghi chú tối đa 2 dòng, cột tên ghim khi kéo ngang */
+.cardable tbody td{padding:9px 9px}
+.cardable thead th{padding:12px 9px;font-size:11.5px;letter-spacing:.2px}
+td.note{min-width:110px;max-width:240px}
+td.note div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.upd{display:inline-block;margin:3px 0 0;font-size:10.5px;line-height:1.35}
+#tblWork td.mid[data-l="Đối tác"],#tblProjects td.mid[data-l="Đối tác"]{white-space:normal;min-width:104px}
+#tblRecent td:first-child{min-width:150px} #tblRecent td.mid{white-space:normal}
+#tblRecent td,#tblRecent th{padding-left:9px;padding-right:9px}
+@media (min-width:721px){
+  #tblWork td.nm,#tblProjects td.nm{min-width:150px}
+  .cardable td.nm{position:sticky;left:0;z-index:1;background:#fff;min-width:150px}
+  .cardable th.nm{left:0;z-index:3}
+  .cardable tbody tr:nth-child(even):not(.grp):not(.sel) td.nm{background:#FAFCFE}
+  .cardable tbody tr.warn td.nm{background:var(--row-warn)}
+  .cardable tbody tr.ps td.nm{background:#F6F1FF}
+  .cardable tbody tr:not(.grp):hover td.nm{background:#F0F6FF !important}
+  .cardable tbody tr.sel td.nm{background:#DDEBFF !important}
+}
+
+/* Điện thoại: mỗi dòng thành một thẻ, chạm là mở */
+@media (max-width:720px){
+  .tablewrap:has(> .cardable){background:none;border:0;box-shadow:none;overflow:visible}
+  .cardable,.cardable tbody{display:block}
+  .cardable thead{display:none}
+  .cardable tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;position:relative;margin-bottom:10px;padding:12px 14px;
+    border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:var(--shadow)}
+  .cardable tbody td{display:block;padding:0;border:0 !important;text-align:left !important;white-space:normal;min-width:0;max-width:none}
+  .cardable tbody td[data-l]::before{content:attr(data-l);display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:2px}
+  .cardable tbody td.stt,.cardable tbody td.nil{display:none}
+  .cardable tbody td.nm,.cardable tbody td.note{grid-column:1/-1}
+  .cardable tbody td.nm{font-size:15px}
+  .cardable tbody tr.grp,.cardable tbody tr:has(> .empty){display:block}
+  .cardable tbody tr.grp td{box-shadow:none !important}
+  #tblDebt tbody tr[data-id] td.nm{padding-right:44px}
+  .cardable tbody td.ck{position:absolute;right:4px;top:2px;width:44px}
+  .todos{grid-template-columns:1fr 1fr;gap:9px}
+  .todo{padding:10px;gap:9px} .todo > b{min-width:36px;height:36px;font-size:16px}
+  #tsTabs{max-width:none}
+}
+#tblWork tbody td,#tblWork thead th{padding-left:7px;padding-right:7px}
+@media (max-width:720px){
+  #tblProg th,#tblProg td{padding:8px 4px;white-space:normal;font-size:12px;letter-spacing:0;text-transform:none}
+  #tblProg td .hint{display:block;margin:0}
+}
