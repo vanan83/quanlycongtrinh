@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.27-2';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.27-3';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -303,8 +303,7 @@ function boot(fresh){
     document.getElementById('splash').classList.add('off');
     document.getElementById('app').classList.add('ready');
     if (fresh || !isAdmin()) { if (isAdmin()) go('dashboard'); else openWorkTab(WK_CAT); }
-    var act = document.querySelector('.navbtn.active .lb');
-    if (act) document.getElementById('tbTitle').textContent = act.textContent;
+    setTopTitle();
     satCheck(false);
   }).catch(function(e){
     document.getElementById('splash').classList.add('off');
@@ -373,10 +372,16 @@ function go(page){
     s.classList.toggle('on', s.id === 'page-' + page);
   });
   document.getElementById('main').scrollTop = 0;
-  var act = document.querySelector('.navbtn.active .lb');
-  document.getElementById('tbTitle').textContent = act ? act.textContent : 'Design Office';
+  setTopTitle();
   toggleSide(false);
   if (page === 'dashboard') renderMonthlyChart();
+}
+
+/** Tên trang ở thanh trên của điện thoại. */
+function setTopTitle(){
+  var act = document.querySelector('.navbtn.active .lb'), pg = (document.querySelector('.page.on') || {}).id;
+  document.getElementById('tbTitle').textContent = pg === 'page-history' ? 'Lịch sử sửa'
+    : !act ? 'Design Office' : pg === 'page-work' ? 'Công việc · ' + act.textContent : act.textContent;
 }
 
 /** Menu trượt trên điện thoại / màn hình hẹp. */
@@ -886,13 +891,30 @@ function applySort(tableId, rows){
 }
 
 /** Màn hình điện thoại: bảng hiện thành thẻ, chạm một lần là mở. */
-function isPhone(){ return window.matchMedia('(max-width:720px)').matches; }
+/** Bảng .mcard: điện thoại xếp mỗi dòng thành thẻ, nhãn lấy từ tiêu đề cột; ô trống thì ẩn. */
+function cardLabels(t){
+  t = typeof t === 'string' ? document.getElementById(t) : t;
+  if (!t) return;
+  var hd = [].map.call(t.querySelectorAll('thead th'), function(h){ return h.textContent.replace(/\s+/g, ' ').trim(); });
+  t.querySelectorAll('tbody tr, tfoot tr').forEach(function(tr){
+    if (tr.cells.length !== hd.length) return;
+    [].forEach.call(tr.cells, function(td, i){
+      if (hd[i] && !td.classList.contains('nm')) td.dataset.l = hd[i];
+      if (!td.querySelector('input,button') && /^[—\s]*$/.test(td.textContent)) td.classList.add('nil');
+    });
+  });
+}
+
+function isPhone(){ return window.matchMedia('(max-width:900px)').matches; }
 
 function pick(tableId, id, ev){
   if (ev && !ev.tick && isPhone()){
     if (tableId === 'tblWork'){ workDlg(id); return pick(tableId, id); }
     if (tableId === 'tblProjects'){ openProject(id); return pick(tableId, id); }
     if (tableId === 'tblDebt') return openProject(id);
+    if (tableId === 'tblPartners'){ editPartner(id); return pick(tableId, id); }
+    if (tableId === 'tblArisings'){ reviewDlg(id, false); return pick(tableId, id); }
+    if (tableId === 'tblUsers'){ editUser(id); return pick(tableId, id); }
   }
   if (tableId === 'tblDebt' && ev && (ev.ctrlKey || ev.metaKey)){
     var i = DEBT_SEL.indexOf(String(id));
@@ -952,17 +974,18 @@ function renderPartners(){
     return '<tr data-id="' + p.id + '" onclick="pick(\'tblPartners\',' + p.id + ',event)"'
       + ' ondblclick="editPartner(' + p.id + ')">'
       + '<td class="stt">' + (i+1) + '</td>'
-      + '<td><b>' + esc(p.name) + '</b></td>'
+      + '<td class="nm"><b>' + esc(p.name) + '</b></td>'
       + '<td class="mid">' + esc(p.phone) + '</td>'
-      + '<td>' + esc(p.address) + '</td>'
+      + '<td class="full">' + esc(p.address) + '</td>'
       + '<td class="mid">' + esc(p.contact) + '</td>'
       + '<td class="num">' + (num(p.unit_price) ? money(p.unit_price) : '—') + '</td>'
       + '<td class="num">' + (num(p.permit_price) ? money(p.permit_price) : '—') + '</td>'
       + '<td class="num">' + p._count + '</td>'
       + '<td class="num">' + (p._remain > 0
           ? '<span class="chip red">' + money(p._remain) + '</span>' : '—') + '</td>'
-      + '<td>' + esc(p.note) + '</td></tr>';
+      + '<td class="full">' + esc(p.note) + '</td></tr>';
   }).join('') : '<tr><td colspan="10" class="empty">Chưa có đối tác nào. Bấm “+ Thêm đối tác”.</td></tr>';
+  cardLabels('tblPartners');
   if (SEL.tblPartners) pick('tblPartners', SEL.tblPartners);
 }
 
@@ -1442,7 +1465,7 @@ function pjRenderAdv(){
     box.innerHTML = '<p class="hint" style="margin:0">Chưa có lần tạm ứng nào.</p>';
     return;
   }
-  box.innerHTML = '<div class="tablewrap" style="box-shadow:none;max-height:200px"><table>'
+  box.innerHTML = '<div class="tablewrap" style="box-shadow:none;max-height:200px"><table class="mcard advcard">'
     + '<thead><tr><th class="stt">#</th><th class="mid">Ngày</th><th class="num">Số tiền</th>'
     + '<th>Ghi chú</th><th style="width:88px"></th></tr></thead><tbody>'
     + PD.advances.map(function(a, i){
@@ -1454,6 +1477,7 @@ function pjRenderAdv(){
           + '<button class="btn ghost sm" style="color:#D64545" onclick="pjDelAdv(' + i + ')">✕</button></td></tr>';
       }).join('')
     + '</tbody></table></div>';
+  cardLabels(box.querySelector('table'));
 }
 
 function pjAddAdv(){ advDlg(null); }
@@ -1580,7 +1604,7 @@ function pjOpenFloors(){
 
   function flRender(){
     document.getElementById('fl_box').innerHTML =
-      '<div class="tablewrap" style="box-shadow:none;max-height:320px"><table>'
+      '<div class="tablewrap" style="box-shadow:none;max-height:320px"><table class="mcard flcard">'
       + '<thead><tr><th class="stt">#</th><th>Tên tầng</th><th class="num">Dài (m)</th>'
       + '<th class="num">Rộng (m)</th><th class="num">Diện tích (m²)</th><th style="width:44px"></th></tr></thead><tbody>'
       + work.map(function(f, i){
@@ -1595,6 +1619,7 @@ function pjOpenFloors(){
             + '<td class="mid"><button class="btn ghost sm" style="color:#D64545" onclick="flDel(' + i + ')">✕</button></td></tr>';
         }).join('')
       + '</tbody></table></div>';
+    cardLabels(document.querySelector('#fl_box table'));
     document.getElementById('fl_total').textContent =
       dienTichVn(work.reduce(function(s, f){ return s + num(f.area); }, 0));
   }
@@ -2643,13 +2668,14 @@ function renderHistory(){
     });
   });
   tb.innerHTML = rows.length ? rows.slice(0, 500).map(function(h){
-    return '<tr' + (h.project_id ? ' ondblclick="workDlg(' + h.project_id + ')"' : '') + '>'
+    return '<tr' + (h.project_id ? ' ondblclick="workDlg(' + h.project_id + ')" onclick="if(isPhone())workDlg(' + h.project_id + ')"' : '') + '>'
       + '<td class="mid" style="font-size:12.5px">' + fmtStamp(h.at) + '</td>'
       + '<td class="mid"><b>' + esc(h.user) + '</b></td>'
-      + '<td><b>' + esc(h.project_name) + '</b></td>'
+      + '<td class="nm"><b>' + esc(h.project_name) + '</b></td>'
       + '<td class="mid"><span class="chip ' + hsChip(h.action) + '">' + esc(h.action) + '</span></td>'
-      + '<td class="hs-cell">' + historyText(h) + '</td></tr>';
+      + '<td class="hs-cell full">' + historyText(h) + '</td></tr>';
   }).join('') : '<tr><td colspan="5" class="empty">Không có lần sửa nào trong khoảng này.</td></tr>';
+  cardLabels('tblHistory');
 }
 
 /* ==================================================== TRANG PHÁT SINH (quản lý) */
@@ -2690,14 +2716,15 @@ function renderArisings(){
       + ' ondblclick="reviewDlg(' + a.id + ',false)">'
       + '<td class="stt">' + (i+1) + '</td>'
       + '<td class="mid" style="font-size:12px">' + (lan ? '<b>Lần ' + lan + '</b><br>' : '') + vn(arisingDate(a)) + '</td>'
-      + '<td><b>' + esc(projectNameOf(a.project_id)) + '</b></td>'
-      + '<td>' + esc(a.content) + (a.status !== 'approved' ? ' ' + (AR_STATUS[a.status] || '') : '')
+      + '<td class="nm"><b>' + esc(projectNameOf(a.project_id)) + '</b></td>'
+      + '<td class="full">' + esc(a.content) + (a.status !== 'approved' ? ' ' + (AR_STATUS[a.status] || '') : '')
       + (a.review_note ? '<br><span class="hint">QL ghi: ' + esc(a.review_note) + '</span>' : '') + '</td>'
       + '<td class="num"><b>' + (amt ? money(amt) : '—') + '</b>'
       + (a.status === 'approved' && num(a.approved_amount) !== num(a.amount)
           ? '<br><span class="hint">nhập ' + money(a.amount) + '</span>' : '') + '</td>'
       + '<td class="mid">' + esc(a.created_by) + '</td></tr>';
   }).join('') : '<tr><td colspan="6" class="empty">Không có phát sinh nào.</td></tr>';
+  cardLabels('tblArisings');
   var sm = document.getElementById('arSum');
   if (sm) sm.innerHTML = rows.length ? rows.length + ' khoản · tổng tính vào công nợ <b>' + money(sum) + '</b>' : '';
   if (SEL.tblArisings) pick('tblArisings', SEL.tblArisings);
@@ -3011,14 +3038,14 @@ function renderPayroll(){
     T.base += num(r.base_salary); T.otn += num(r.ot_count); T.ot += c.ot;
     T.offn += num(r.off_count); T.off += c.off; T.total += c.total; T.xfer += c.xfer; T.back += c.back;
     T.ins += c.ins; T.cost += c.cost;
-    return '<tr><td class="stt">' + (i + 1) + '</td><td><b>' + esc(r.name) + '</b></td>'
+    return '<tr><td class="stt">' + (i + 1) + '</td><td class="nm"><b>' + esc(r.name) + '</b></td>'
       + '<td class="num">' + moneyPlain(r.base_salary) + '</td>'
       + '<td class="num">' + (num(r.ot_count) || '—') + '</td>'
-      + '<td class="num' + (r.ot_manual ? ' rate-manual' : '') + '"' + (r.ot_manual ? ' title="Mức nhập tay"' : '') + '>'
+      + '<td class="num' + (r.ot_manual ? ' rate-manual' : '') + (num(r.ot_count) ? '' : ' nil') + '"' + (r.ot_manual ? ' title="Mức nhập tay"' : '') + '>'
       + (num(r.ot_rate) ? moneyPlain(r.ot_rate) : '—') + '</td>'
       + '<td class="num" style="color:#0F7A47">' + (c.ot ? '+' + moneyPlain(c.ot) : '—') + '</td>'
       + '<td class="num">' + (num(r.off_count) || '—') + '</td>'
-      + '<td class="num' + (r.off_manual ? ' rate-manual' : '') + '"' + (r.off_manual ? ' title="Mức nhập tay"' : '') + '>'
+      + '<td class="num' + (r.off_manual ? ' rate-manual' : '') + (num(r.off_count) ? '' : ' nil') + '"' + (r.off_manual ? ' title="Mức nhập tay"' : '') + '>'
       + (num(r.off_rate) ? moneyPlain(r.off_rate) : '—') + '</td>'
       + '<td class="num" style="color:#C2303B">' + (c.off ? '−' + moneyPlain(c.off) : '—') + '</td>'
       + '<td class="num"><b style="font-size:14px">' + money(c.total) + '</b></td>'
@@ -3036,13 +3063,14 @@ function renderPayroll(){
       + (d.locked ? '' : '<button class="btn sm" onclick="salaryDlg(' + r.uid + ')">Mức lương</button>') + '</td></tr>';
   }).join('') : '<tr><td colspan="15" class="empty">Chưa có tài khoản nhân viên. Tạo ở Thiết lập › Tài khoản nhân viên.</td></tr>';
   document.querySelector('#tblPayroll tfoot').innerHTML = d.rows.length
-    ? '<tr><td></td><td><b>TỔNG CỘNG</b></td><td class="num">' + moneyPlain(T.base) + '</td><td class="num">' + T.otn + '</td><td></td>'
+    ? '<tr><td></td><td class="nm"><b>TỔNG CỘNG</b></td><td class="num">' + moneyPlain(T.base) + '</td><td class="num">' + T.otn + '</td><td></td>'
       + '<td class="num">' + moneyPlain(T.ot) + '</td><td class="num">' + T.offn + '</td><td></td>'
       + '<td class="num">' + moneyPlain(T.off) + '</td><td class="num"><b>' + money(T.total) + '</b></td>'
       + '<td class="num">' + (T.xfer ? moneyPlain(T.xfer) : '') + '</td>'
       + '<td class="num">' + (T.xfer ? (T.back < 0 ? '−' : '') + moneyPlain(Math.abs(T.back)) : '') + '</td>'
       + '<td class="num">' + (T.ins ? moneyPlain(T.ins) : '') + '</td>'
       + '<td class="num cost"><b style="font-size:15px">' + money(T.cost) + '</b></td><td></td></tr>' : '';
+  cardLabels('tblPayroll');
   prRenderCards(T.cost);
 }
 
@@ -3135,8 +3163,8 @@ function prRenderRange(rg){
     var cl = thu - x.chi;
     thuAll += thu; chiAll += x.chi; lk += cl;
     var sg = function(v){ return '<b class="' + (v < 0 ? 'diff-neg' : 'diff-pos') + '">' + (v < 0 ? '−' : '+') + moneyPlain(Math.abs(v)) + '</b>'; };
-    return '<tr style="cursor:pointer" title="Bấm để xem bảng lương tháng này" onclick="PR.month=\'' + x.month + '\';loadPayroll()">'
-      + '<td><b>' + monthLabel(x.month) + '</b>' + (x.locked ? ' <span class="chip red">🔒</span>' : '') + '</td>'
+    return '<tr' + (x.none && !thu ? ' class="m-hide"' : '') + ' style="cursor:pointer" title="Bấm để xem bảng lương tháng này" onclick="PR.month=\'' + x.month + '\';loadPayroll()">'
+      + '<td class="nm"><b>' + monthLabel(x.month) + '</b>' + (x.locked ? ' <span class="chip red">🔒</span>' : '') + '</td>'
       + '<td class="num" style="color:#0F7A47">' + (thu ? moneyPlain(thu) : '—') + '</td>'
       + '<td class="num" style="color:#C2303B">' + (x.none ? '<span class="hint" title="Tháng này chưa chấm công / chưa chốt lương trên app">chưa có bảng lương</span>'
                                                    : (x.chi ? moneyPlain(x.chi) : '—')) + '</td>'
@@ -3144,9 +3172,10 @@ function prRenderRange(rg){
   });
   var cl = thuAll - chiAll;
   document.querySelector('#tblCf tbody').innerHTML = rows.reverse().join('');
-  document.querySelector('#tblCf tfoot').innerHTML = '<tr><td><b>TỔNG ' + data.length + ' THÁNG</b></td>'
+  document.querySelector('#tblCf tfoot').innerHTML = '<tr><td class="nm"><b>TỔNG ' + data.length + ' THÁNG</b></td>'
     + '<td class="num"><b>' + money(thuAll) + '</b></td><td class="num"><b>' + money(chiAll) + '</b></td>'
     + '<td class="num"><b>' + (cl < 0 ? '−' : '+') + money(Math.abs(cl)) + '</b></td><td></td></tr>';
+  cardLabels('tblCf');
   wrap.classList.remove('hidden');
   note.textContent = 'Bấm một dòng tháng để xem bảng lương tháng đó.';
   box.innerHTML =
@@ -3166,19 +3195,20 @@ function prIncomeDlg(){
     tot += num(a.amount);
     var p = (DB.projects || []).filter(function(x){ return String(x.id) === String(a.project_id); })[0] || {};
     return '<tr><td class="stt">' + (i + 1) + '</td><td class="mid">' + vn(a.advance_date) + '</td>'
-      + '<td><b>' + esc(p.name || '(công trình đã xoá)') + '</b><br><span class="hint">' + esc(partnerName(p.partner_id) || '') + '</span></td>'
+      + '<td class="nm"><b>' + esc(p.name || '(công trình đã xoá)') + '</b><br><span class="hint">' + esc(partnerName(p.partner_id) || '') + '</span></td>'
       + '<td>' + esc(a.note || '') + '</td><td class="num"><b>' + moneyPlain(a.amount) + '</b></td></tr>';
   }).join('');
   openDlg({
     wide: true,
     title: '💰 Thu công trình — ' + esc(monthLabel(PR.month)),
-    body: '<div class="tablewrap"><table><thead><tr><th class="stt">#</th><th class="mid">Ngày</th><th>Công trình</th><th>Ghi chú</th>'
+    body: '<div class="tablewrap"><table class="mcard" id="tblIncome"><thead><tr><th class="stt">#</th><th class="mid">Ngày</th><th>Công trình</th><th>Ghi chú</th>'
         + '<th class="num">Số tiền</th></tr></thead><tbody>'
         + (rows || '<tr><td colspan="5" class="empty">Tháng này chưa thu khoản nào.</td></tr>') + '</tbody>'
-        + (rows ? '<tfoot><tr><td></td><td></td><td><b>TỔNG</b></td><td></td><td class="num"><b>' + money(tot) + '</b></td></tr></tfoot>' : '')
+        + (rows ? '<tfoot><tr><td></td><td></td><td class="nm"><b>TỔNG</b></td><td></td><td class="num"><b>' + money(tot) + '</b></td></tr></tfoot>' : '')
         + '</table></div>',
     buttons: [{ label: 'Đóng', act: closeDlg }],
   });
+  cardLabels('tblIncome');
 }
 
 function salaryDlg(uid){
@@ -3460,6 +3490,7 @@ function renderArea(){
       + (num(f.area) ? dienTichVn(f.area) : '') + '" onchange="areaEdit(' + i + ',\'area\',this.value)"></td>'
       + '<td class="mid"><button class="btn ghost sm" style="color:#D64545" onclick="areaDel(' + i + ')">✕</button></td></tr>';
   }).join('');
+  cardLabels('tblArea');
   document.getElementById('areaTotal').textContent =
     dienTichVn(AREA_ROWS.reduce(function(s, f){ return s + num(f.area); }, 0));
 }
@@ -3697,16 +3728,17 @@ function renderUsers(){
   tb.innerHTML = rows.length ? rows.map(function(u){
     return '<tr data-id="' + u.id + '" onclick="pick(\'tblUsers\',' + u.id + ',event)"'
       + ' ondblclick="editUser(' + u.id + ')">'
-      + '<td><b>' + esc(u.username) + '</b></td><td>' + esc(u.display_name) + '</td>'
+      + '<td class="nm"><b>' + esc(u.username) + '</b></td><td>' + esc(u.display_name) + '</td>'
       + '<td class="mid">' + (u.role === 'admin' ? '<span class="chip blue">Quản lý</span>'
                                                  : '<span class="chip gray">Nhân viên</span>') + '</td>'
       + '<td class="mid">' + (u.active === '0' ? '<span class="chip red">Đã khóa</span>'
                                                : '<span class="chip green">Hoạt động</span>')
       + (u.test === '1' ? ' <span class="chip amber" title="Tài khoản thử nghiệm — không hiện ở Bảng lương">Test</span>' : '') + '</td>'
-      + '<td class="mid" style="white-space:nowrap" onclick="event.stopPropagation()">'
+      + '<td class="mid full" style="white-space:nowrap" onclick="event.stopPropagation()">'
       + '<button class="btn sm" onclick="copyUser(' + u.id + ')">📋 Sao chép</button> '
       + '<button class="btn sm" onclick="resetUser(' + u.id + ')">Đặt lại MK</button></td></tr>';
   }).join('') : '<tr><td colspan="5" class="empty">Chưa có tài khoản nhân viên nào.</td></tr>';
+  cardLabels('tblUsers');
   if (SEL.tblUsers) pick('tblUsers', SEL.tblUsers);
   renderTsShare();
 }
@@ -3986,9 +4018,31 @@ function confirmDlg(title, html, onOk, cls, nested){
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   var hadSW = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js').catch(function(){});
+  // app mở cả ngày vẫn nhận bản mới: hỏi lại khi quay về cửa sổ, tối đa 10 phút một lần
+  navigator.serviceWorker.register('sw.js').then(function(reg){
+    var last = Date.now();
+    var ask = function(){
+      if (document.hidden || Date.now() - last < 600000) return;
+      last = Date.now();
+      reg.update().catch(function(){});
+    };
+    document.addEventListener('visibilitychange', ask);
+    window.addEventListener('focus', ask);
+    setInterval(ask, 60000);
+  }).catch(function(){});
   navigator.serviceWorker.addEventListener('controllerchange', function(){
-    if (hadSW && !window.__reloaded){ window.__reloaded = true; location.reload(); }
+    if (hadSW && !window.__reloaded){ window.__reloaded = true; reloadWhenIdle(); }
   });
 }
 
+/** Có bản mới: chỉ tải lại khi không mở hộp thoại và không đang gõ, để khỏi mất chữ đang nhập. */
+function appBusy(){
+  var a = document.activeElement;
+  return !!document.querySelector('.mask.on') || BUSY.n > 0
+    || AREA_ROWS.some(function(r){ return num(r.area) || num(r.length) || num(r.width); })   // bảng tính diện tích không lưu ở đâu
+    || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+}
+function reloadWhenIdle(){
+  if (!appBusy()) return location.reload();
+  setTimeout(reloadWhenIdle, 3000);
+}

@@ -8,7 +8,10 @@
 <meta name="application-name" content="PVA Design Office">
 <meta name="apple-mobile-web-app-title" content="Design Office">
 <meta name="description" content="PVA Design Office — quản lý văn phòng thiết kế: danh sách theo thư mục Google Drive, diện tích, phát sinh, đơn giá, công nợ.">
-<meta name="theme-color" content="#0B5CAD">
+<meta name="theme-color" content="#0C3C73">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest?v=2">
 <link rel="icon" type="image/svg+xml" href="icon.svg?v=2">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
@@ -242,13 +245,13 @@
         </select>
       </div>
       <div class="tablewrap">
-        <table id="tblHistory">
+        <table id="tblHistory" class="mcard">
           <thead><tr><th class="mid" style="width:120px">Thời gian</th><th class="mid">Người sửa</th><th>Công trình</th>
             <th class="mid">Thao tác</th><th>Nội dung thay đổi</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
-      <p class="hint">Bấm đúp một dòng để mở công trình. Dòng màu tím: thay đổi về tiền (chỉ quản trị thấy).</p>
+      <p class="hint">Bấm đúp (điện thoại: chạm một lần) để mở công trình. Dòng màu tím: thay đổi về tiền (chỉ quản trị thấy).</p>
     </section>
 
     <section class="page" id="page-arisings">
@@ -267,14 +270,14 @@
         <button class="btn primary" onclick="arReview()">✎ Sửa</button>
       </div>
       <div class="tablewrap">
-        <table id="tblArisings">
+        <table id="tblArisings" class="mcard">
           <thead><tr><th class="stt">#</th><th class="mid">Ngày</th><th>Công trình</th>
             <th>Nội dung</th><th class="num">Số tiền</th><th class="mid">Người nhập</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
       <p class="hint" id="arSum"></p>
-      <p class="hint">Bấm đúp một dòng để sửa số tiền hoặc từ chối khoản nhập sai.</p>
+      <p class="hint">Bấm đúp (điện thoại: chạm một lần) để sửa số tiền hoặc từ chối khoản nhập sai.</p>
     </section>
 
     <!-- ------------------------------------------------------- CHẤM CÔNG / TĂNG CA (dùng chung) -->
@@ -336,7 +339,7 @@
       </div>
       <div class="cards" id="prCards"></div>
       <div class="tablewrap hidden" id="prCfWrap" style="margin-bottom:16px;max-height:none">
-        <table id="tblCf"><thead><tr><th>Tháng</th><th class="num">Thu công trình</th><th class="num">Chi lương</th>
+        <table id="tblCf" class="mcard"><thead><tr><th>Tháng</th><th class="num">Thu công trình</th><th class="num">Chi lương</th>
           <th class="num">Chênh lệch</th><th class="num">Luỹ kế</th></tr></thead><tbody></tbody><tfoot></tfoot></table>
       </div>
       <div class="toolbar">
@@ -346,8 +349,8 @@
         <button class="btn primary" id="prLockBtn" onclick="prLock()">🔒 Chốt lương tháng</button>
       </div>
       <div class="tablewrap">
-        <table id="tblPayroll">
-          <thead><tr><th class="stt">#</th><th>Nhân viên</th><th class="num">Lương cơ bản</th>
+        <table id="tblPayroll" class="cardable mcard">
+          <thead><tr><th class="stt">#</th><th class="nm">Nhân viên</th><th class="num">Lương cơ bản</th>
             <th class="num">Tăng ca (buổi)</th><th class="num">Mức TC / buổi</th><th class="num">Tiền tăng ca</th>
             <th class="num">OFF (buổi)</th><th class="num">Mức trừ / buổi</th><th class="num">Trừ OFF</th>
             <th class="num">Thực nhận</th><th class="num xfer">Tiền chuyển</th><th class="num">Gửi lại</th>
@@ -372,7 +375,7 @@
       </div>
       <div class="panel">
         <div class="tablewrap" style="box-shadow:none;border:0">
-          <table id="tblArea">
+          <table id="tblArea" class="mcard flcard">
             <thead><tr><th class="stt">#</th><th>Tên tầng</th><th class="num">Dài (m)</th>
               <th class="num">Rộng (m)</th><th class="num">Diện tích (m²)</th><th style="width:50px"></th></tr></thead>
             <tbody></tbody>
@@ -395,7 +398,7 @@
         <button class="btn primary" onclick="addPartner()">+ Thêm đối tác</button>
       </div>
       <div class="tablewrap">
-        <table id="tblPartners">
+        <table id="tblPartners" class="mcard">
           <thead><tr><th class="stt">#</th><th data-k="name">Tên đối tác</th>
             <th data-k="phone" class="mid">Điện thoại</th><th data-k="address">Địa chỉ</th>
             <th data-k="contact" class="mid">Người liên hệ</th>
@@ -525,10 +528,10 @@
               <label class="fld"><span>Mục 1 – Gói</span><select id="dq_goi"></select></label>
               <label class="fld"><span>Giảm giá (%)</span><input type="text" id="dq_giam" inputmode="decimal" placeholder="0"></label>
             </div>
-            <label class="chk"><input type="checkbox" id="dq_dutoan"> Thêm <b>Lập dự toán</b> (đơn giá theo bảng giá)</label>
+            <label class="chk"><input type="checkbox" id="dq_dutoan"> <span>Thêm <b>Lập dự toán</b> (đơn giá theo bảng giá)</span></label>
             <div id="dqExtra"></div>
             <button type="button" class="btn sm" onclick="dqExtraAdd()">+ Thêm hạng mục</button>
-            <label class="chk" style="margin-top:10px"><input type="checkbox" id="dq_tkcty"> Dùng <b>tài khoản công ty</b> (thay tài khoản cá nhân)</label>
+            <label class="chk" style="margin-top:10px"><input type="checkbox" id="dq_tkcty"> <span>Dùng <b>tài khoản công ty</b> (thay tài khoản cá nhân)</span></label>
             <label class="fld" data-for="tk" style="margin-top:6px"><span>Tạm ứng khi ký (%)</span><input type="text" id="dq_tamung" inputmode="decimal"></label>
           </div>
           <div data-for="gs">
@@ -618,7 +621,7 @@
             <p class="hint" style="margin-top:0">Mật khẩu để trống = trùng tên đăng nhập. Nút <b>Sao chép</b> tạo sẵn tin nhắn gửi Zalo. Nhân viên chỉ thấy trang Công việc và Tính diện tích:
               nhập diện tích, tình trạng, ghi chú, đề xuất phát sinh. Không thấy đơn giá, thành tiền, công nợ.</p>
             <div class="tablewrap" style="box-shadow:none;max-height:260px;margin:8px 0">
-              <table id="tblUsers">
+              <table id="tblUsers" class="mcard">
                 <thead><tr><th>Tên đăng nhập</th><th>Họ tên</th><th class="mid">Quyền</th>
                   <th class="mid">Trạng thái</th><th class="mid">Gửi cho nhân viên</th></tr></thead>
                 <tbody></tbody>

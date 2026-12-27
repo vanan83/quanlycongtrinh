@@ -103,7 +103,7 @@ h1,h2,h3,h4{font-family:var(--font)}
   padding:10px;box-shadow:var(--shadow)}
 .toolbar .grow{flex:1;min-width:140px}
 
-input[type=text],input[type=number],input[type=date],input[type=password],select,textarea{
+input[type=text],input[type=search],input[type=number],input[type=date],input[type=password],select,textarea{
   width:100%;padding:9px 12px;border:1px solid #D5DEEA;border-radius:9px;background:#fff;
   outline:none;transition:.15s;
 }
@@ -625,7 +625,7 @@ select.pfilter.on{border-color:var(--blue);background-color:#EAF2FE;color:var(--
 .chartrow > *,.grid2 > *,.grid3 > *,.cards > *,.ts-wrap > *{min-width:0}
 @media (max-width:900px){
   #main{width:100%}
-  .panel{overflow-x:auto;padding:14px 14px 16px}
+  .panel{overflow-x:hidden;padding:14px 14px 16px}
   .panel > h3:first-child{margin:-14px -14px 12px;padding:11px 14px}
   .chartrow{grid-template-columns:minmax(0,1fr)}
   .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -744,7 +744,7 @@ tbody tr.grp .grp-sum{float:right;text-transform:none;font-weight:600;color:#7A4
 tbody tr.grp .grp-sum b{font-weight:800}
 tbody tr.grp .grp-sum .red{color:#C2303B}
 tbody tr.grp .grp-sum .ok{color:#0F7A47;font-weight:800}
-@media (max-width:720px){ tbody tr.grp .grp-sum{float:none;display:block;margin-top:2px} }
+@media (max-width:900px){ tbody tr.grp .grp-sum{float:none;display:block;margin-top:2px} }
 
 /* Lịch sử sửa */
 details.hs-sect > summary{list-style:none;cursor:pointer}
@@ -936,7 +936,7 @@ table.dqlist .chip{white-space:nowrap}
 .chip.gs{background:#DDEBFF;color:#1554A6}
 table.dqlist .s-m{display:none}
 .dql-act{white-space:nowrap}
-@media (max-width:700px){
+@media (max-width:900px){
   table.dqlist .h-m{display:none}
   table.dqlist .s-m{display:inline}
   table.dqlist th,table.dqlist td{padding:8px 6px}
@@ -1029,7 +1029,7 @@ td.note div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical
 #tblWork td.mid[data-l="Đối tác"],#tblProjects td.mid[data-l="Đối tác"]{white-space:normal;min-width:104px}
 #tblRecent td:first-child{min-width:150px} #tblRecent td.mid{white-space:normal}
 #tblRecent td,#tblRecent th{padding-left:9px;padding-right:9px}
-@media (min-width:721px){
+@media (min-width:901px){
   #tblWork td.nm,#tblProjects td.nm{min-width:150px}
   .cardable td.nm{position:sticky;left:0;z-index:1;background:#fff;min-width:150px}
   .cardable th.nm{left:0;z-index:3}
@@ -1041,7 +1041,7 @@ td.note div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical
 }
 
 /* Điện thoại: mỗi dòng thành một thẻ, chạm là mở */
-@media (max-width:720px){
+@media (max-width:900px){
   .tablewrap:has(> .cardable){background:none;border:0;box-shadow:none;overflow:visible}
   .cardable,.cardable tbody{display:block}
   .cardable thead{display:none}
@@ -1061,7 +1061,125 @@ td.note div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical
   #tsTabs{max-width:none}
 }
 #tblWork tbody td,#tblWork thead th{padding-left:7px;padding-right:7px}
-@media (max-width:720px){
+@media (max-width:900px){
   #tblProg th,#tblProg td{padding:8px 4px;white-space:normal;font-size:12px;letter-spacing:0;text-transform:none}
   #tblProg td .hint{display:block;margin:0}
 }
+
+/* ============================================================ ĐIỆN THOẠI: KHÔNG THANH TRƯỢT NGANG
+   .mcard = bảng thường trên máy tính, trên điện thoại mỗi dòng thành một thẻ (nhãn do cardLabels() gắn). */
+@media (max-width:900px){
+  /* thanh trên đã có tên trang -> bỏ tiêu đề lặp, nút dàn đều cả hàng */
+  .phead > div:first-child{display:none}
+  .phead > div:first-child:has(#tsSub){display:block}
+  .phead h1{display:none}
+  .phead > .grow,.toolbar > div.grow{display:none}
+  .phead{gap:8px}
+  .phead:not(:has(.btn)):not(:has(#tsSub)){display:none}
+  .dqbar > .grow,.dqtotal:empty,.dlg .foot > .grow{display:none}
+  input[type=file]{width:100%;max-width:100%;min-width:0}
+  .phead > .btn,.toolbar > .btn,.dqbar .btn{flex:1 1 auto;justify-content:center;text-align:center}
+  .monthnav{width:100%}
+  .monthnav b{flex:1;min-width:0}
+}
+@media (max-width:900px){
+  .tablewrap:has(> .mcard){background:none;border:0;box-shadow:none;overflow:visible;max-height:none !important}
+  .mcard,.mcard tbody,.mcard tfoot{display:block}
+  .mcard thead{display:none}
+  .mcard tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-bottom:10px;padding:12px 14px;
+    border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:var(--shadow)}
+  .mcard tbody td,.mcard tfoot td{display:block;position:static !important;padding:0 !important;border:0 !important;background:none !important;
+    text-align:left !important;white-space:normal !important;width:auto;min-width:0;max-width:none;overflow-wrap:anywhere}
+  .mcard td[data-l]::before{content:attr(data-l);display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:2px}
+  .mcard td.stt,.mcard td.nil{display:none !important}
+  .mcard td.nm{grid-column:1/-1;order:-1;font-size:15px}
+  .mcard td.full{grid-column:1/-1;order:1}
+  .mcard tr.m-hide{display:none}
+  .mcard tr:has(> .empty){display:block}
+  .mcard tfoot tr{background:#FFF3D9;border-color:var(--gold)}
+
+  /* bảng lương: nhóm 3 ô tăng ca, 3 ô OFF, rồi tiền chuyển / bảo hiểm */
+  #tblPayroll tr:not(:has(> .empty)){grid-template-columns:repeat(6,minmax(0,1fr))}
+  #tblPayroll td{grid-column:span 2}
+  #tblPayroll td.nm,#tblPayroll td:nth-child(3),#tblPayroll td:nth-child(15){grid-column:1/-1}
+  #tblPayroll td:nth-child(n+11):nth-child(-n+14){grid-column:span 3}
+  #tblPayroll td:nth-child(10){grid-column:1/-1;padding:8px 10px !important;border-radius:9px;background:#EAF2FE !important}
+  #tblPayroll tfoot td:nth-child(10){background:#fff !important}
+  #tblPayroll td:nth-child(10) b{font-size:17px !important}
+  #tblPayroll .xferin{width:100%;min-width:0}
+
+  /* bảng tầng: tên + nút xoá ở trên, ba ô số ở dưới */
+  .flcard tr{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .flcard td:nth-child(2){grid-column:1/3}
+  .flcard td:nth-child(6){grid-column:3;grid-row:1;align-self:end;justify-self:end}
+  .flcard input{width:100%}
+  .advcard tr{grid-template-columns:1fr 1fr auto;align-items:center}
+  .advcard td:nth-child(4){grid-column:1/-1;order:5}
+
+  .cards > :last-child:nth-child(odd),.todos > :last-child:nth-child(odd){grid-column:1/-1}
+  .cardable tbody tr.grp{padding:9px 14px}
+  .cardable tbody tr.grp td{padding:0 !important}
+  .dlg .foot .btn{flex:1 1 auto;justify-content:center;min-width:0}
+}
+@media (max-width:600px){
+  .tsday{padding:0 2px 4px}
+  .tsday .dn{margin:0 -2px 3px}
+  .tsday.today{padding:0 1px 3px}
+  .tsday.today .dn{margin:0 -1px 3px}
+  .tsday .slot.wide{padding:0;letter-spacing:-.2px}
+}
+/* Máy tính: bảng lương và bảng tài khoản vừa khung, khỏi kéo ngang */
+@media (min-width:901px){
+  #tblPayroll th,#tblPayroll td,#tblPayroll tfoot td{padding-left:4px;padding-right:4px}
+  #tblPayroll thead th{white-space:normal;font-size:11px;line-height:1.3;vertical-align:middle}
+  #tblPayroll td{font-size:12.5px}
+  #tblPayroll td b,#tblPayroll tfoot td b{font-size:13px !important}
+  #tblPayroll td.stt{width:22px}
+  #tblPayroll td.nm{min-width:88px;white-space:normal}
+  #tblPayroll td.xfer,#tblPayroll td.ins{min-width:0}
+  #tblPayroll .xferin{width:86px;min-width:86px;padding:6px 5px;font-size:12.5px}
+  #tblPayroll td:last-child{white-space:normal !important;width:76px}
+  #tblPayroll td:last-child .btn{width:100%;margin:2px 0;padding:5px 4px;justify-content:center;font-size:11.5px}
+  #tblUsers td.full{white-space:normal !important}
+  #tblUsers td.full .btn{width:100%;margin:2px 0;justify-content:center}
+  #tblUsers th,#tblUsers td{padding-left:8px;padding-right:8px}
+  #tblUsers td:nth-child(2){white-space:normal}
+  #tblUsers thead th{white-space:normal;letter-spacing:0;font-size:11px}
+  #tblUsers td.full .btn{padding:5px 6px;font-size:11.5px}
+}
+@media (min-width:901px) and (max-width:1420px){
+  #tblPayroll tr > :first-child:not(.empty){display:none}
+  #tblPayroll th,#tblPayroll td,#tblPayroll tfoot td{padding-left:3px;padding-right:3px}
+  #tblPayroll thead th{font-size:10.5px;letter-spacing:0}
+  #tblPayroll td{font-size:12px}
+  #tblPayroll td b,#tblPayroll tfoot td b{font-size:12px !important}
+  #tblPayroll .xferin{width:80px;min-width:80px;padding:6px 3px;font-size:12px;letter-spacing:-.2px}
+  #tblPayroll td:last-child{width:66px}
+  #tblPayroll td:last-child .btn{font-size:11px;padding:5px 2px}
+  #tblWork td.nm,#tblProjects td.nm{min-width:130px}
+  #tblWork td.note{min-width:90px}
+  #tblWork tbody td,#tblWork thead th{padding-left:5px;padding-right:5px}
+}
+/* Máy tính bảng dọc: thẻ rộng nên xếp 3–4 ô một hàng */
+@media (min-width:600px) and (max-width:900px){
+  .cardable tbody tr{grid-template-columns:repeat(4,1fr)}
+  .mcard:not(.flcard):not(.advcard):not(#tblPayroll) tr{grid-template-columns:repeat(4,1fr)}
+}
+
+/* ============================================================ iPHONE: VÙNG THANH TRẠNG THÁI
+   App cài trên màn hình chính tràn lên dưới đồng hồ / pin (black-translucent): phần đó phải luôn màu xanh đậm,
+   không để nền trắng hắt xuống tiêu đề. Hộp thoại: đầu và chân đứng yên, chỉ phần giữa cuộn. */
+@media (max-width:900px){
+  html{background:#0C3C73}
+  #app{height:100dvh}
+  #topbar{background:#0C3C73}
+  #splash{box-shadow:inset 0 env(safe-area-inset-top) 0 #0C3C73}
+  .mask{overflow:hidden;backdrop-filter:none}
+  .dlg,.dlg.wide{height:100%;min-height:0;max-height:100%}
+  .dlg .body{min-height:0;-webkit-overflow-scrolling:touch}
+  .dlg .dlghead{flex:0 0 auto;padding-top:env(safe-area-inset-top);
+    background:linear-gradient(180deg,#0C3C73 0,#0C3C73 env(safe-area-inset-top),var(--navy) 100%)}
+  .dlg .foot{flex:0 0 auto}
+}
+/* thông báo nằm trên hàng nút của hộp thoại, không che nút */
+@media (max-width:900px){ #toast,#toasts{bottom:calc(120px + env(safe-area-inset-bottom)) !important} }
