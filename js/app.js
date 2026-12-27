@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.27-8';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.27-9';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -377,6 +377,7 @@ function renderAll(){
 }
 
 function go(page){
+  mtClose();
   document.querySelectorAll('.navbtn').forEach(function(b){
     b.classList.toggle('active', b.dataset.page === page
       && (page !== 'work' || b.dataset.cat === WK_CAT)
@@ -1575,7 +1576,8 @@ function pjOpenFloors(){
     title: 'Tính diện tích theo tầng',
     body: '<div id="fl_box"></div>'
         + '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm primary" '
-        + 'onclick="flAdd()">+ Thêm tầng</button></div>'
+        + 'onclick="flAdd()">+ Thêm tầng</button>'
+        + '<button class="btn sm" onclick="mtToggle()"><i class="ico i-calc"></i>Máy tính</button></div>'
         + '<div class="sumline"><span>Tổng diện tích:</span> <b id="fl_total">0</b> <span>m²</span></div>'
         + '<div id="fl_export"></div>',
     buttons: [
@@ -4038,6 +4040,7 @@ function openDlg(cfg){
 
 function closeDlg(){
   var id = dlgIds(topLevel());
+  mtClose();
   document.getElementById(id.mask).classList.remove('on');
 }
 
