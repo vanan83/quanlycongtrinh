@@ -1312,3 +1312,9 @@ label.chk.debt-all{margin:0}
 #tblWork td:last-child > *{vertical-align:middle}
 @media (min-width:901px){ #tblUsers td.full .btn{width:auto;margin:2px 3px} }
 @media (max-width:900px){ #tblWork tbody tr:not(.grp) td{padding-left:0;padding-right:0} }
+
+/* Tiêu đề từng khối trong hộp thoại: đậm rõ để dễ tìm đầu mục */
+.dlg .sect > h4,.dlg details.hs-sect > summary h4{background:#D6E5FB;color:#0C3C73;font-size:14px;font-weight:700;
+  border-bottom:1px solid #9CC3F7;box-shadow:inset 4px 0 0 #1767D8;padding:11px 14px 11px 16px}
+.dlg .sect{border-color:#CBD6E4}
+.dlg .hs-count{background:#FFFFFF}
