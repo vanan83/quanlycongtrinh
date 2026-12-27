@@ -51,7 +51,7 @@ function dqCfg(){
 }
 
 /** Ô tiền: chỉ lấy chữ số ("15.000", "15,000", "15000" đều = 15000). */
-function dqTien(s){ return num(String(s === null || s === undefined ? '' : s).replace(/[^\d]/g, '')); }
+function dqTien(s){ return Math.abs(docTien(s)); }
 
 /* ------------------------------------------------------------ số -> chữ */
 function dqDocSo(n){
@@ -252,7 +252,7 @@ function dqClear(){
 /* ------------------------------------------------------------ tính tiền */
 function dqCalc(f, cfg){
   var g = cfg.goi.filter(function(x){ return x.ma === f.goi; })[0] || cfg.goi[0];
-  var area = docDt(f.dtich);
+  var area = docSo(f.dtich);
   var rows = [];
   var gAmt = area && g ? Math.round(area * num(g.gia)) : 0;
   rows.push({ ten: g ? g.ten : '', dvt: 'm²', kl: area, dg: g ? num(g.gia) : 0, tt: gAmt });
@@ -480,7 +480,7 @@ function dqHdGiamSat(f, cfg){
     '<p style="margin-top:4pt">Hai bên thống nhất ký kết hợp đồng tư vấn giám sát thi công phần kết cấu bê tông cốt thép với các điều khoản sau:</p>';
   h += dqDieu(1, 'Thông tin công trình') +
     dqG('Công trình: ' + dqP(f.ct)) + dqG('Địa điểm xây dựng: ' + dqP(f.dd)) +
-    dqG('Quy mô: ' + dqP(f.tang, '…') + ' tầng, tổng diện tích sàn khoảng ' + dqP(dqArea(docDt(f.dtich)), '…') + ' m²') +
+    dqG('Quy mô: ' + dqP(f.tang, '…') + ' tầng, tổng diện tích sàn khoảng ' + dqP(dqArea(docSo(f.dtich)), '…') + ' m²') +
     dqG('Giấy phép xây dựng số: ' + dqP(f.gpxd, '…………… (nếu có)')) +
     dqG('Hồ sơ thiết kế do: ' + dqP(f.tkdv) + '; Nhà thầu thi công: ' + dqP(f.nhathau));
   h += dqDieu(2, 'Phạm vi và phương thức giám sát') + dqMuc('2.1.', 'Phương thức giám sát') +

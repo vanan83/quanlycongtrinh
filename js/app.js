@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.27-1';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.27-2';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -46,40 +46,33 @@ function money(v){ return Math.round(num(v)).toLocaleString('de-DE') + ' đ'; }
 
 function moneyPlain(v){ return Math.round(num(v)).toLocaleString('de-DE'); }
 
-/** Đọc số người dùng gõ, chịu được '1320.5', '1320,5' và '1.320,5'. */
+/**
+ * Đọc số có phần lẻ (diện tích, dài, rộng, hệ số, %). Mỗi máy một kiểu bàn phím nên dấu chấm và dấu phẩy
+ * ĐỀU là dấu thập phân: '1320.5' = '1320,5'; '1.250' = 1,25. App vì thế không hiện dấu chấm hàng nghìn ở diện tích.
+ * Có cả hai dấu ('1.320,5' / '1,320.5'): dấu đứng sau là thập phân. Một dấu lặp lại ('1.250.000'): hàng nghìn.
+ */
 function docSo(s){
-  s = String(s === null || s === undefined ? '' : s).trim().replace(/\s/g,'');
+  s = String(s === null || s === undefined ? '' : s).replace(/\s/g, '');
   if (!s) return 0;
-  if ((s.match(/\./g) || []).length > 1 && s.indexOf(',') < 0) s = s.replace(/\./g,'');   // 10.000.000
-  if (s.indexOf(',') >= 0 && s.indexOf('.') >= 0) s = s.replace(/\./g,'').replace(',','.');
-  else s = s.replace(',','.');
+  var dot = s.lastIndexOf('.'), com = s.lastIndexOf(',');
+  if (dot >= 0 && com >= 0) s = dot > com ? s.replace(/,/g, '') : s.replace(/\./g, '').replace(',', '.');
+  else if (s.indexOf('.') !== dot || s.indexOf(',') !== com) s = s.replace(/[.,]/g, '');
+  else s = s.replace(',', '.');
   return num(s);
 }
 
-/**
- * Đọc diện tích: như docSo, nhưng '1.250' là 1250 m² (dấu chấm hàng nghìn, đúng kiểu app hiển thị).
- * Trước 27/12/2026 dùng docSo nên mở công trình 1.250 m² rồi Lưu là thành 1,25 m².
- */
-function docDt(s){
-  var t = String(s === null || s === undefined ? '' : s).replace(/\s/g, '');
-  return /^[1-9]\d{0,2}(\.\d{3})+$/.test(t) ? num(t.replace(/\./g, '')) : docSo(t);
-}
-
-/** Đọc số tiền (đồng, số nguyên): chịu được '10.000.000', '10,000,000', '10 000 000 đ'. */
+/** Đọc số tiền (đồng, số nguyên; 1–2 chữ số sau dấu cuối là phần lẻ, bỏ đi): chịu được '10.000.000', '10,000,000', '10 000 000 đ'. */
 function docTien(s){
   s = String(s === null || s === undefined ? '' : s).trim();
   if (typeof arguments[0] === 'number') return Math.round(arguments[0]);
   var neg = /^[-−]/.test(s);
-  s = s.replace(/,\d{1,2}$/, '').replace(/[^\d]/g, '');
+  s = s.replace(/[.,]\d{1,2}(?=\D*$)/, '').replace(/[^\d]/g, '');
   return s ? (neg ? -1 : 1) * Number(s) : 0;
 }
 
-/** Diện tích kiểu Việt Nam: 1.320,5 */
+/** Diện tích: dấu phẩy thập phân, KHÔNG chấm hàng nghìn (1320,5) — để số hiện ra gõ lại vẫn đúng. */
 function dienTichVn(v){
-  var parts = num(v).toFixed(2).split('.');
-  var nguyen = Number(parts[0]).toLocaleString('de-DE');
-  var le = parts[1].replace(/0+$/,'');
-  return le ? nguyen + ',' + le : nguyen;
+  return num(v).toFixed(2).replace(/\.?0+$/, '').replace('.', ',');
 }
 
 function heSoVn(v){
@@ -1370,7 +1363,7 @@ function projectDlg(p){
 function pjRead(){
   return {
     id: PD.id,
-    area: docDt(document.getElementById('pj_area').value),
+    area: docSo(document.getElementById('pj_area').value),
     unit_price: docTien(document.getElementById('pj_price').value),
     factor: docSo(document.getElementById('pj_factor').value) || 1,
     permit_fee: docTien(document.getElementById('pj_permit').value),
@@ -1579,7 +1572,7 @@ function pjOpenFloors(){
   window.flAdd = function(){ work.push(newFloor(work.length + 1)); flRender(); };
   window.flDel = function(i){ work.splice(i, 1); flRender(); };
   window.flEdit = function(i, key, val){
-    work[i][key] = key === 'name' ? val : key === 'area' ? docDt(val) : docSo(val);
+    work[i][key] = key === 'name' ? val : docSo(val);
     if (key === 'length' || key === 'width') work[i].area = work[i].length * work[i].width;
     flRender();
   };
@@ -1726,7 +1719,7 @@ function renderDebt(){
 
   document.getElementById('debtAges').innerHTML = all.length ? '<span class="hint">Tuổi nợ:</span>' + DEBT_BUCKETS.map(function(b){
     var g = all.filter(function(r){ return b.test(r.age); });
-    return '<button type="button" class="who age-' + b.cls + (DEBT_AGE === b.k ? ' on' : '') + '" onclick="debtSetAge(\'' + b.k + '\')"' + (g.length || DEBT_AGE === b.k ? '' : ' disabled') + '>'
+    return '<button type="button" class="whochip age-' + b.cls + (DEBT_AGE === b.k ? ' on' : '') + '" onclick="debtSetAge(\'' + b.k + '\')"' + (g.length || DEBT_AGE === b.k ? '' : ' disabled') + '>'
       + b.lb + ' <b>' + g.length + '</b> · ' + money(g.reduce(function(t, r){ return t + r.remain; }, 0)) + '</button>';
   }).join('') : '';
 
@@ -2085,7 +2078,7 @@ function renderWho(list){
   var chips = ids.filter(function(id){ return cnt[id]; }).sort(function(x, y){ return cnt[y] - cnt[x]; });
   if (cnt.none) chips.push('none');
   document.getElementById('wkLoad').innerHTML = chips.length ? '<span class="hint">Đang giữ:</span>' + chips.map(function(id){
-    return '<button type="button" class="who' + (WK_WHO === id ? ' on' : '') + (id === 'none' ? ' none' : '') + '" onclick="wkSetWho(\'' + esc(id) + '\')">'
+    return '<button type="button" class="whochip' + (WK_WHO === id ? ' on' : '') + (id === 'none' ? ' none' : '') + '" onclick="wkSetWho(\'' + esc(id) + '\')">'
       + (id === 'none' ? 'Chưa giao' : esc(personName(id))) + ' <b>' + cnt[id] + '</b>' + (late[id] ? ' <i>' + late[id] + ' trễ</i>' : '') + '</button>';
   }).join('') : '';
 }
@@ -2561,7 +2554,7 @@ function wkSave(){
   var rec = {
     id: PD.id,
     partner_id: document.getElementById('wk_partner').value || '',
-    area: docDt(document.getElementById('pj_area').value),
+    area: docSo(document.getElementById('pj_area').value),
     status: document.getElementById('wk_status').value,
     assignee: document.getElementById('wk_assignee').value,
     done_date: document.getElementById('wk_done').value,
@@ -3476,7 +3469,7 @@ function areaDel(i){ AREA_ROWS.splice(i, 1); renderArea(); }
 function areaReset(){ AREA_ROWS = [newFloor(1)]; renderArea(); }
 
 function areaEdit(i, key, val){
-  AREA_ROWS[i][key] = key === 'name' ? val : key === 'area' ? docDt(val) : docSo(val);
+  AREA_ROWS[i][key] = key === 'name' ? val : docSo(val);
   if (key === 'length' || key === 'width'){
     AREA_ROWS[i].area = AREA_ROWS[i].length * AREA_ROWS[i].width;
   }
