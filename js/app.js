@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.27-6';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.27-7';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -44,6 +44,10 @@ function num(v){ var n = Number(v); return isNaN(n) || v === '' || v === null ? 
 
 function money(v){ return Math.round(num(v)).toLocaleString('de-DE') + ' đ'; }
 
+/** Màu thẻ số liệu: bằng 0 thì xám, chỉ có số thật mới tô màu theo ý nghĩa. */
+function cardTone(cls, v){ return 'card ' + (Math.round(num(v)) ? cls : 'zero'); }
+/** Số tiền trong bảng: 0 thì in mờ cho số thật nổi lên. */
+function moneyDim(v){ return Math.round(num(v)) ? moneyPlain(v) : '<span class="z0">0</span>'; }
 function moneyPlain(v){ return Math.round(num(v)).toLocaleString('de-DE'); }
 
 /**
@@ -663,7 +667,7 @@ function renderTodo(unpriced, remain){
   };
   document.getElementById('todoBox').innerHTML =
       tile(late + soon, late ? 'red' : 'amber', 'Hạn giao bản vẽ', late + soon ? late + ' trễ · ' + soon + ' sắp đến hạn' : 'Không có việc trễ', "openWorkFilter('late')")
-    + tile(noArea, 'red', 'Xong, chưa nhập diện tích', noArea ? 'Chưa tính được tiền' : 'Đã nhập đủ', "openWorkFilter('donenoarea')")
+    + tile(noArea, 'amber', 'Xong, chưa nhập diện tích', noArea ? 'Chưa tính được tiền' : 'Đã nhập đủ', "openWorkFilter('donenoarea')")
     + tile(unpriced, 'amber', 'Chưa có giá', unpriced ? 'Thiếu đơn giá hoặc diện tích' : 'Đã có giá đủ', "openProjectFilter('noprice')")
     + tile(free, 'amber', 'Chưa giao người', free ? 'Việc chưa có người phụ trách' : 'Đã giao hết', "openWorkFilter('', 'none')")
     + tile(owe, 'red', 'Công trình còn nợ', owe ? money(remain) : (unpriced ? 'Chưa có khoản nợ nào' : 'Đã thu đủ'), "go('debt')");
@@ -746,6 +750,9 @@ function renderDashboard(){
   document.getElementById('c_amount').textContent = money(amount);
   document.getElementById('c_adv').textContent = money(adv);
   document.getElementById('c_remain').textContent = money(remain);
+  [['c_amount', amount], ['c_adv', adv], ['c_remain', remain]].forEach(function(x){
+    document.getElementById(x[0]).parentNode.classList.toggle('zero', !Math.round(x[1]));
+  });
 
   // Công trình gần đây
   var recent = DB.projects.slice()
@@ -1152,13 +1159,13 @@ function prRowHtml(r, i){
       + '<td class="stt">' + (r.ord === null || r.ord === undefined || r.ord === '' ? i + 1 : r.ord) + '</td>'
       + '<td class="nm"><b>' + esc(r.name) + '</b>' + psChip(r._ps, '', false) + '</td>'
       + '<td class="mid" data-l="Đối tác">' + (esc(r.partner_name) || '—') + '</td>'
-      + '<td class="num" data-l="Diện tích (m²)">' + dienTichVn(r.area) + '</td>'
+      + '<td class="num" data-l="Diện tích (m²)">' + (num(r.area) ? dienTichVn(r.area) : '<span class="z0">0</span>') + '</td>'
       + '<td class="num" data-l="Đơn giá">' + (num(r.fixed_fee) > 0 ? '<span class="chip new" title="Giá tiền nhập thẳng">Giá thẳng</span>'
-          : moneyPlain(r.unit_price) + (num(r.factor) !== 1 ? ' <span class="chip gray" title="Hệ số">× ' + heSoVn(r.factor) + '</span>' : '')) + '</td>'
+          : moneyDim(r.unit_price) + (num(r.factor) !== 1 ? ' <span class="chip gray" title="Hệ số">× ' + heSoVn(r.factor) + '</span>' : '')) + '</td>'
       + '<td class="num' + (num(r.permit_fee) ? '' : ' nil') + '" data-l="Xin phép XD">' + (num(r.permit_fee) ? moneyPlain(r.permit_fee) : '—') + '</td>'
       + '<td class="num' + (r._arising ? '' : ' nil') + '" data-l="Phát sinh">' + (r._arising ? moneyPlain(r._arising) : '—') + '</td>'
-      + '<td class="num" data-l="Thành tiền"><b>' + moneyPlain(r._amount) + '</b></td>'
-      + '<td class="num" data-l="Đã tạm ứng">' + moneyPlain(r._advanced) + '</td>'
+      + '<td class="num" data-l="Thành tiền"><b>' + moneyDim(r._amount) + '</b></td>'
+      + '<td class="num" data-l="Đã tạm ứng">' + moneyDim(r._advanced) + '</td>'
       + '<td class="num" data-l="Còn lại">' + (r._remain > 0
           ? '<b style="color:#C2303B">' + moneyPlain(r._remain) + '</b>' + (chip ? '<br>' + chip : '')
           : (chip || '<span class="chip green">Đã thu đủ</span>')) + '</td>'
@@ -1747,9 +1754,9 @@ function renderDebt(){
   var tot = all.reduce(function(t, r){ return t + r.remain; }, 0);
   var psN = all.filter(function(r){ return r.ps > 0; }), psTot = psN.reduce(function(t, r){ return t + r.ps; }, 0);
   document.getElementById('agingCards').innerHTML =
-      '<div class="card red"><div class="t">Tổng còn phải thu</div><div class="v">' + money(tot) + '</div>'
+      '<div class="' + cardTone('red', tot) + '"><div class="t">Tổng còn phải thu</div><div class="v">' + money(tot) + '</div>'
     + '<div class="s">' + all.length + ' công trình chưa thu đủ</div></div>'
-    + '<div class="card violet"><div class="t">Trong đó: phát sinh chưa thu</div><div class="v">' + money(psTot) + '</div>'
+    + '<div class="' + cardTone('violet', psTot) + '"><div class="t">Trong đó: phát sinh chưa thu</div><div class="v">' + money(psTot) + '</div>'
     + '<div class="s">' + psN.length + ' công trình có phát sinh chưa thu</div></div>';
 
   document.getElementById('debtAges').innerHTML = all.length ? '<span class="hint">Tuổi nợ:</span>' + DEBT_BUCKETS.map(function(b){
@@ -1868,7 +1875,7 @@ function statusOf(s){
 }
 function statusChip(s){
   s = statusOf(s);
-  var cls = isDoneStatus(s) ? 'green' : /^m[ớo]i nh[ậa]n$/i.test(s) ? 'new' : 'blue';
+  var cls = isDoneStatus(s) ? 'green' : /^m[ớo]i nh[ậa]n$/i.test(s) ? 'fresh' : /^(ch[ưu]a xong|ch[ờo] )/i.test(s) ? 'amber' : 'blue';
   return '<span class="chip ' + cls + '">' + esc(s) + '</span>';
 }
 var STATUS_LIST = ['Mới nhận', 'Đang làm', 'Chờ thông tin', 'Đang chỉnh sửa', 'Hoàn thành'];
@@ -2211,7 +2218,7 @@ function renderWork(){
       + '<td class="mid" data-l="Đối tác">' + partner + '</td>'
       + '<td class="mid" data-l="Đã nhận / Hạn">' + recvCell(r) + '</td>'
       + '<td class="num" data-l="Diện tích (m²)">' + (num(r.area) ? '<b>' + dienTichVn(r.area) + '</b>'
-                                          : (doneNoArea(r) ? '<span class="chip red" title="Công trình đã xong — nhập diện tích để tính tiền"><i class="ico i-warn"></i>Xong · chưa nhập</span>'
+                                          : (doneNoArea(r) ? '<span class="chip amber" title="Công trình đã xong — nhập diện tích để tính tiền"><i class="ico i-warn"></i>Xong · chưa nhập</span>'
                                                            : '<span class="chip amber">chưa nhập</span>')) + '</td>'
       + '<td class="mid" data-l="Tình trạng">' + st + (r.updated_at ? '<br><span class="hint upd" title="Lần cập nhật gần nhất">' + esc(r.updated_by || '')
           + '<br>' + fmtStamp(r.updated_at) + '</span>' : '') + '</td>'
@@ -2275,7 +2282,7 @@ function satDlg(){
                      r.create_date ? 'nhận ' + vn(r.create_date) : ''].filter(String).map(esc).join(' · ');
           return '<button type="button" class="satrow" onclick="satOpen(' + r.id + ')"><span class="satname"><b>' + esc(r.name) + '</b>'
             + '<small>' + sub + '</small></span>'
-            + (doneNoArea(r) ? '<span class="chip red"><i class="ico i-warn"></i>Đã xong</span>' : statusChip(r.status)) + '</button>';
+            + (doneNoArea(r) ? '<span class="chip amber"><i class="ico i-warn"></i>Đã xong</span>' : statusChip(r.status)) + '</button>';
         }).join('') + '</div>',
     buttons: [{ label: 'Để sau', act: closeDlg }],
   });
@@ -3136,12 +3143,12 @@ function prRenderCards(chi){
   var cl = thu - chi;
   var cur = PR.month === String(TODAY).slice(0, 7);
   box.innerHTML =
-      '<div class="card green" style="cursor:pointer" onclick="prIncomeDlg()" title="Bấm để xem từng khoản thu">'
+      '<div class="' + cardTone('green', thu) + '" style="cursor:pointer" onclick="prIncomeDlg()" title="Bấm để xem từng khoản thu">'
     + '<div class="t">Thu công trình ' + esc(monthLabel(PR.month).toLowerCase()) + '</div><div class="v">' + money(thu) + '</div>'
     + '<div class="s">' + list.length + ' lần thu' + (cur ? ' · tính đến hôm nay' : '') + ' — bấm để xem</div></div>'
-    + '<div class="card red"><div class="t">Chi lương (tổng chi)</div><div class="v">' + money(chi) + '</div>'
+    + '<div class="' + cardTone('', chi) + '"><div class="t">Chi lương (tổng chi)</div><div class="v">' + money(chi) + '</div>'
     + '<div class="s">Thực nhận + bảo hiểm</div></div>'
-    + '<div class="card ' + (cl >= 0 ? 'blue' : 'red') + '"><div class="t">Chênh lệch thu − chi</div>'
+    + '<div class="' + cardTone(cl >= 0 ? 'blue' : 'red', cl) + '"><div class="t">Chênh lệch thu − chi</div>'
     + '<div class="v">' + (cl < 0 ? '−' : '+') + money(Math.abs(cl)) + '</div>'
     + '<div class="s">' + (cl >= 0 ? 'Thu đủ trả lương, còn dư' : 'Thu chưa đủ trả lương') + '</div></div>';
 }
@@ -3172,11 +3179,11 @@ function prRenderRange(rg){
     nThu += list.length;
     var cl = thu - x.chi;
     thuAll += thu; chiAll += x.chi; lk += cl;
-    var sg = function(v){ return '<b class="' + (v < 0 ? 'diff-neg' : 'diff-pos') + '">' + (v < 0 ? '−' : '+') + moneyPlain(Math.abs(v)) + '</b>'; };
+    var sg = function(v){ return !Math.round(v) ? '<span class="z0">—</span>' : '<b class="' + (v < 0 ? 'diff-neg' : 'diff-pos') + '">' + (v < 0 ? '−' : '+') + moneyPlain(Math.abs(v)) + '</b>'; };
     return '<tr' + (x.none && !thu ? ' class="m-hide"' : '') + ' style="cursor:pointer" title="Bấm để xem bảng lương tháng này" onclick="PR.month=\'' + x.month + '\';loadPayroll()">'
       + '<td class="nm"><b>' + monthLabel(x.month) + '</b>' + (x.locked ? ' <span class="chip red"><i class="ico i-lock"></i></span>' : '') + '</td>'
-      + '<td class="num" style="color:#0F7A47">' + (thu ? moneyPlain(thu) : '—') + '</td>'
-      + '<td class="num" style="color:#C2303B">' + (x.none ? '<span class="hint" title="Tháng này chưa chấm công / chưa chốt lương trên app">chưa có bảng lương</span>'
+      + '<td class="num"' + (thu ? ' style="color:#0F7A47"' : '') + '>' + (thu ? moneyPlain(thu) : '—') + '</td>'
+      + '<td class="num">' + (x.none ? '<span class="hint" title="Tháng này chưa chấm công / chưa chốt lương trên app">chưa có bảng lương</span>'
                                                    : (x.chi ? moneyPlain(x.chi) : '—')) + '</td>'
       + '<td class="num">' + sg(cl) + '</td><td class="num">' + sg(lk) + '</td></tr>';
   });
@@ -3189,11 +3196,11 @@ function prRenderRange(rg){
   wrap.classList.remove('hidden');
   note.textContent = 'Bấm một dòng tháng để xem bảng lương tháng đó.';
   box.innerHTML =
-      '<div class="card green"><div class="t">Thu công trình ' + esc(rg.label) + '</div><div class="v">' + money(thuAll) + '</div>'
+      '<div class="' + cardTone('green', thuAll) + '"><div class="t">Thu công trình ' + esc(rg.label) + '</div><div class="v">' + money(thuAll) + '</div>'
     + '<div class="s">' + nThu + ' lần thu</div></div>'
-    + '<div class="card red"><div class="t">Chi lương ' + esc(rg.label) + '</div><div class="v">' + money(chiAll) + '</div>'
+    + '<div class="' + cardTone('', chiAll) + '"><div class="t">Chi lương ' + esc(rg.label) + '</div><div class="v">' + money(chiAll) + '</div>'
     + '<div class="s">Thực nhận + bảo hiểm, ' + data.filter(function(x){ return !x.none; }).length + ' tháng có bảng lương</div></div>'
-    + '<div class="card ' + (cl >= 0 ? 'blue' : 'red') + '"><div class="t">Chênh lệch thu − chi</div>'
+    + '<div class="' + cardTone(cl >= 0 ? 'blue' : 'red', cl) + '"><div class="t">Chênh lệch thu − chi</div>'
     + '<div class="v">' + (cl < 0 ? '−' : '+') + money(Math.abs(cl)) + '</div>'
     + '<div class="s">' + (cl >= 0 ? 'Thu đủ trả lương, còn dư' : 'Thu chưa đủ trả lương') + '</div></div>';
 }
