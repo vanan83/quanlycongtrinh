@@ -103,6 +103,7 @@
     <button class="navbtn staff-only" data-page="area"><i class="ic i-ruler"></i><span class="lb">Tính diện tích</span></button>
     <button class="navbtn admin-only" data-page="partners"><i class="ic i-users"></i><span class="lb">Đối tác</span></button>
     <button class="navbtn" data-page="settings"><i class="ic i-gear"></i><span class="lb" id="navSettingsLb">Thiết lập</span></button>
+    <button class="navbtn staff-only" data-page="guide"><i class="ic i-book"></i><span class="lb">Hướng dẫn</span></button>
     <button class="navbtn" onclick="logout()"><i class="ic i-logout"></i><span class="lb">Đăng xuất</span></button>
     <div class="sidefoot">
       <div class="who" id="sideName">—</div>
@@ -568,6 +569,17 @@
       </div>
     </section>
 
+    <section class="page" id="page-guide">
+      <div class="phead"><div><h1>Hướng dẫn</h1><p>Chọn mục cần xem. Bấm vào ảnh để phóng to. Ảnh dùng dữ liệu mẫu.</p></div></div>
+      <div class="gdwrap">
+        <div class="gdtoc" id="gdToc"></div>
+        <select id="gdSel" class="gdsel" aria-label="Chọn mục hướng dẫn" onchange="guideGo(+this.value)"></select>
+        <div class="panel gdpanel"><h3 id="gdTitle"></h3><div id="gdBody"></div>
+          <div class="gdnav"><button class="btn" id="gdPrev" onclick="guideGo(GD_NOW-1)"><i class="ico i-left"></i>Mục trước</button>
+            <button class="btn" id="gdNext" onclick="guideGo(GD_NOW+1)">Mục sau<i class="ico i-right"></i></button></div></div>
+      </div>
+    </section>
+
     <section class="page" id="page-settings">
       <div class="phead"><div><h1 id="stTitle">Thiết lập</h1><p id="stSub">Tài khoản, cảnh báo, sao lưu và dữ liệu</p></div></div>
 
@@ -618,6 +630,7 @@
               <button class="btn primary" onclick="userDlg(null)">+ Thêm tài khoản</button>
               <button class="btn" onclick="editUser()">Sửa</button>
               <button class="btn danger" onclick="delUser()">Xóa</button>
+              <button class="btn" onclick="go('guide')"><i class="ico i-book"></i>Xem hướng dẫn nhân viên</button>
             </div>
             <div class="tsshare">
               <b><i class="ico i-eye"></i>Nhân viên được xem chấm công / tăng ca của nhau</b>
@@ -737,6 +750,7 @@
 
 <script src="js/config.js"></script>
 <script src="js/ngayvn.js"></script>
+<script src="js/huongdan.js"></script>
 <script src="js/app.js"></script>
 <script src="js/hopdong.js"></script>
 </body>

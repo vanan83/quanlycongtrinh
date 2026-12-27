@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.27-7';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.27-8';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -246,6 +246,7 @@ window.addEventListener('DOMContentLoaded', function(){
   ['dlg','dlg2','dlg3'].forEach(dragDlg);
   document.addEventListener('keydown', function(e){
     if (e.key !== 'Escape') return;
+    var z = document.getElementById('gdZoom'); if (z) { z.remove(); return; }
     if (document.querySelector('.mask.on')) closeDlg();
   });
   document.addEventListener('wheel', function(e){
@@ -380,7 +381,7 @@ function go(page){
     b.classList.toggle('active', b.dataset.page === page
       && (page !== 'work' || b.dataset.cat === WK_CAT)
       && (page !== 'sheet' || isAdmin() || b.dataset.kind === TS.kind)
-      || (page === 'history' && b.dataset.page === 'settings'));   // Lịch sử sửa nằm trong Thiết lập
+      || ((page === 'history' || (page === 'guide' && isAdmin())) && b.dataset.page === 'settings'));   // Lịch sử sửa nằm trong Thiết lập
   });
   document.querySelectorAll('.page').forEach(function(s){
     s.classList.toggle('on', s.id === 'page-' + page);
@@ -389,12 +390,13 @@ function go(page){
   setTopTitle();
   toggleSide(false);
   if (page === 'dashboard') renderMonthlyChart();
+  if (page === 'guide') guideGo(GD_NOW);
 }
 
 /** Tên trang ở thanh trên của điện thoại. */
 function setTopTitle(){
   var act = document.querySelector('.navbtn.active .lb'), pg = (document.querySelector('.page.on') || {}).id;
-  document.getElementById('tbTitle').textContent = pg === 'page-history' ? 'Lịch sử sửa'
+  document.getElementById('tbTitle').textContent = pg === 'page-history' ? 'Lịch sử sửa' : pg === 'page-guide' ? 'Hướng dẫn'
     : !act ? 'Design Office' : pg === 'page-work' ? 'Công việc · ' + act.textContent : act.textContent;
 }
 
@@ -3555,6 +3557,33 @@ function renderSettings(){
 function stTab(k){
   document.querySelectorAll('#stTabs button').forEach(function(b){ b.classList.toggle('on', b.dataset.k === k); });
   document.querySelectorAll('#page-settings .stp').forEach(function(p){ p.classList.toggle('on', p.dataset.k === k); });
+}
+
+/* ---------- Trang Hướng dẫn (nội dung ở js/huongdan.js, tạo từ _huong_dan_nv) ---------- */
+var GD_NOW = 1;
+function guideGo(n){
+  n = Math.min(Math.max(n, 1), GUIDE.length); GD_NOW = n;
+  document.getElementById('gdToc').innerHTML = GUIDE.map(function(g, i){
+    return '<button type="button"' + (i + 1 === n ? ' class="on"' : '') + ' onclick="guideGo(' + (i + 1) + ')"><span>' + (i + 1) + '</span>' + g.t + '</button>';
+  }).join('');
+  document.getElementById('gdSel').innerHTML = GUIDE.map(function(g, i){
+    return '<option value="' + (i + 1) + '"' + (i + 1 === n ? ' selected' : '') + '>' + (i + 1) + '. ' + g.t + '</option>';
+  }).join('');
+  document.getElementById('gdTitle').textContent = n + '. ' + GUIDE[n - 1].t;
+  document.getElementById('gdBody').innerHTML = GUIDE[n - 1].h;
+  document.getElementById('gdPrev').style.visibility = n > 1 ? '' : 'hidden';
+  document.getElementById('gdNext').style.visibility = n < GUIDE.length ? '' : 'hidden';
+  document.getElementById('main').scrollTop = 0;
+  return false;
+}
+
+/** Phóng to ảnh hướng dẫn: điện thoại vuốt để xem từng phần, chạm lần nữa để đóng. */
+function guideZoom(img){
+  var z = document.createElement('div');
+  z.id = 'gdZoom';
+  z.innerHTML = '<img src="' + img.getAttribute('src') + '" alt=""' + (img.width < img.height ? ' class="tall"' : '') + '><button type="button" class="btn"><i class="ico i-x"></i>Đóng</button>';
+  z.onclick = function(){ z.remove(); };
+  document.body.appendChild(z);
 }
 
 function stFileName(inp){
