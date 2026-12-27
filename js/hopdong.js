@@ -134,7 +134,7 @@ function dqExtraRow(x){
   x = x || {};
   return '<div class="dqx"><input type="text" class="x_ten" placeholder="Tên hạng mục, VD: Thiết kế sân vườn" value="' + esc(x.ten || '') + '">' +
     '<input type="text" inputmode="numeric" class="x_tien" placeholder="Số tiền" value="' + esc(x.tien || '') + '">' +
-    '<button type="button" class="btn sm ghost" title="Bỏ hạng mục" onclick="dqExtraDel(this)">✕</button></div>';
+    '<button type="button" class="btn sm ghost" title="Bỏ hạng mục" onclick="dqExtraDel(this)"><i class="ico i-x"></i></button></div>';
 }
 function dqExtraAdd(){
   document.getElementById('dqExtra').insertAdjacentHTML('beforeend', dqExtraRow());
@@ -233,8 +233,8 @@ function dqFromProject(){
 
 function dqClear(){
   confirmDlg('Lập văn bản mới?', 'Xóa hết các ô để lập mới (giữ bảng giá gói).'
-    + (DQ.dirty ? '<br><b style="color:#B42318">Có thay đổi chưa lưu sẽ mất</b> — muốn giữ thì bấm Hủy rồi 💾 Lưu.'
-                : (DQ.cur ? '<br>Văn bản đang mở vẫn còn trong 📂 Đã lập.' : '')), function(){
+    + (DQ.dirty ? '<br><b style="color:#C2303B">Có thay đổi chưa lưu sẽ mất</b> — muốn giữ thì bấm Hủy rồi <i class="ico i-save"></i>Lưu.'
+                : (DQ.cur ? '<br>Văn bản đang mở vẫn còn trong <i class="ico i-folder"></i>Đã lập.' : '')), function(){
     closeDlg();
     var cfg = dqCfg();
     try { localStorage.removeItem('pva_doc_form'); } catch (e) {}
@@ -765,7 +765,7 @@ function dqCfgDlg(){
     '<label class="fld" style="grid-column:1/-1"><span>Địa chỉ</span>' + inp('cn_dc', c.cn.dia_chi) + '</label>' +
     '<label class="fld" style="grid-column:1/-1"><span>Tài khoản</span>' + inp('cn_tk', c.cn.tk) + '</label>' +
     '</div></div>';
-  openDlg({ title: '⚙ Bảng giá gói & thông tin', wide: true, body: body, buttons: [
+  openDlg({ title: '<i class="ico i-gear"></i>Bảng giá gói & thông tin', wide: true, body: body, buttons: [
     { label: 'Khôi phục mặc định', cls: 'ghost', act: function(){
       confirmDlg('Khôi phục mặc định?', 'Đưa bảng giá và thông tin về như ban đầu.', function(){ dqCfgSave(JSON.parse(JSON.stringify(DQ_DEFAULT))); }, 'danger', true);
     } },
@@ -847,11 +847,11 @@ function dqStatus(){
   var d = DQ.cur && (DB.docs || []).filter(function(x){ return String(x.id) === String(DQ.cur.id); })[0];
   if (d) {
     el.className = 'dqstate ' + (DQ.dirty ? 'chua' : 'ok');
-    el.innerHTML = '📄 ' + DQ_KIND[d.kind] + ' số <b>' + esc(d.so) + '/' + String(d.ngay || '').slice(0, 4) + '</b> · '
+    el.innerHTML = '<i class="ico i-note"></i>' + DQ_KIND[d.kind] + ' số <b>' + esc(d.so) + '/' + String(d.ngay || '').slice(0, 4) + '</b> · '
       + (DQ.dirty ? 'có thay đổi chưa lưu' : 'đã lưu ' + esc(String(d.updated_at || '').slice(11)) + ' ' + vn(String(d.updated_at || '').slice(0, 10)));
   } else {
     el.className = 'dqstate chua';
-    el.innerHTML = '✳️ ' + DQ_KIND[DQ.tab] + ' mới · chưa lưu';
+    el.innerHTML = '<i class="ico i-note"></i>' + DQ_KIND[DQ.tab] + ' mới · chưa lưu';
   }
 }
 
@@ -899,7 +899,7 @@ function dqNew(){ dqClear(); }
 function dqList(){
   openDlg({
     wide: true,
-    title: '📂 Báo giá & hợp đồng đã lập',
+    title: '<i class="ico i-folder"></i>Báo giá & hợp đồng đã lập',
     body: '<div class="toolbar" style="margin:0 0 10px">'
         + '<input type="text" class="grow" id="dql_q" placeholder="Tìm chủ nhà, công trình, số…" oninput="dqListRender()">'
         + '<select id="dql_k" style="width:auto" onchange="dqListRender()"><option value="">Tất cả</option>'
@@ -932,10 +932,10 @@ function dqListRender(){
       + '<td class="mid h-m" style="font-size:12px">' + esc(d.updated_by || '') + '<br>' + vn(String(d.updated_at || '').slice(0, 10)) + '</td>'
       + '<td class="mid dql-act">'
       + '<button class="btn sm primary" onclick="dqOpen(' + d.id + ')">Mở</button> '
-      + '<button class="btn sm" title="Lấy làm mẫu cho văn bản mới (số mới)" onclick="dqOpen(' + d.id + ',true)">⧉<span class="h-m"> Sao chép</span></button> '
-      + '<button class="btn sm ghost" style="color:#D64545" title="Xoá" onclick="dqDel(' + d.id + ')">✕</button></td></tr>';
+      + '<button class="btn sm" title="Lấy làm mẫu cho văn bản mới (số mới)" onclick="dqOpen(' + d.id + ',true)"><i class="ico i-copy"></i><span class="h-m"> Sao chép</span></button> '
+      + '<button class="btn sm ghost" style="color:#C2303B" title="Xoá" onclick="dqDel(' + d.id + ')"><i class="ico i-x"></i></button></td></tr>';
   }).join('') : '<tr><td colspan="6" class="empty">' + ((DB.docs || []).length ? 'Không có văn bản nào khớp.'
-      : 'Chưa lưu văn bản nào. Lập xong bấm 💾 Lưu (in / tải Word cũng tự lưu).') + '</td></tr>';
+      : 'Chưa lưu văn bản nào. Lập xong bấm <i class="ico i-save"></i>Lưu (in / tải Word cũng tự lưu).') + '</td></tr>';
 }
 
 /** Mở văn bản đã lưu để sửa. copy = true: lấy làm mẫu, thành văn bản mới (số tự đánh). */

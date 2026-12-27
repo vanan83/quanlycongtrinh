@@ -75,9 +75,9 @@
 
 <!-- ============================================================ KHUNG CHÍNH -->
 <div id="app">
-  <!-- Thanh trên cùng cho điện thoại / màn hình hẹp: nút ☰ mở menu -->
+  <!-- Thanh trên cùng cho điện thoại / màn hình hẹp: nút mở menu -->
   <header id="topbar">
-    <button class="tb-menu" type="button" onclick="toggleSide(true)" aria-label="Mở menu">☰</button>
+    <button class="tb-menu" type="button" onclick="toggleSide(true)" aria-label="Mở menu"><i class="ico i-menu"></i></button>
     <div class="tb-title" id="tbTitle">Design Office</div>
     <div class="tb-who" id="tbWho"></div>
   </header>
@@ -86,24 +86,24 @@
     <div class="brand">
       <div class="logo"><img src="icon-192.png" alt="PVA Design Office"></div>
       <div class="txt"><b>Design Office</b><span id="verLabel"></span></div>
-      <button class="side-x" type="button" onclick="toggleSide(false)" aria-label="Đóng menu">✕</button>
+      <button class="side-x" type="button" onclick="toggleSide(false)" aria-label="Đóng menu"><i class="ico i-x"></i></button>
     </div>
-    <button class="navbtn active admin-only" data-page="dashboard"><i class="ic">📊</i><span class="lb">Tổng quan</span></button>
+    <button class="navbtn active admin-only" data-page="dashboard"><i class="ic i-grid"></i><span class="lb">Tổng quan</span></button>
     <div class="navsec">Công việc</div>
     <div id="navWork" class="navgroup"></div>
     <div class="navsec">Nhân sự</div>
-    <button class="navbtn" data-page="sheet" data-kind="off" onclick="openSheet('off')"><i class="ic">🕘</i><span class="lb" id="navSheetLb">Chấm công</span></button>
-    <button class="navbtn staff-only" data-page="sheet" data-kind="ot" onclick="openSheet('ot')"><i class="ic">🌙</i><span class="lb">Tăng ca</span></button>
-    <button class="navbtn admin-only" data-page="payroll" data-kind="pay" onclick="openPayroll()"><i class="ic">💵</i><span class="lb">Bảng lương</span></button>
+    <button class="navbtn" data-page="sheet" data-kind="off" onclick="openSheet('off')"><i class="ic i-clock"></i><span class="lb" id="navSheetLb">Chấm công</span></button>
+    <button class="navbtn staff-only" data-page="sheet" data-kind="ot" onclick="openSheet('ot')"><i class="ic i-moon"></i><span class="lb">Tăng ca</span></button>
+    <button class="navbtn admin-only" data-page="payroll" data-kind="pay" onclick="openPayroll()"><i class="ic i-cash"></i><span class="lb">Bảng lương</span></button>
     <div class="navsec admin-only">Quản lý</div>
-    <button class="navbtn admin-only" data-page="arisings"><i class="ic">🧾</i><span class="lb">Phát sinh</span><span class="navbadge" id="arBadge"></span></button>
-    <button class="navbtn admin-only" data-page="projects"><i class="ic">🏗️</i><span class="lb">Công trình</span></button>
-    <button class="navbtn admin-only" data-page="docs" onclick="setTimeout(renderDocs,0)"><i class="ic">📝</i><span class="lb">Báo giá &amp; Hợp đồng</span></button>
-    <button class="navbtn admin-only" data-page="debt"><i class="ic">💰</i><span class="lb">Công nợ</span></button>
-    <button class="navbtn staff-only" data-page="area"><i class="ic">📐</i><span class="lb">Tính diện tích</span></button>
-    <button class="navbtn admin-only" data-page="partners"><i class="ic">🤝</i><span class="lb">Đối tác</span></button>
-    <button class="navbtn" data-page="settings"><i class="ic">⚙️</i><span class="lb" id="navSettingsLb">Thiết lập</span></button>
-    <button class="navbtn" onclick="logout()"><i class="ic">🚪</i><span class="lb">Đăng xuất</span></button>
+    <button class="navbtn admin-only" data-page="arisings"><i class="ic i-receipt"></i><span class="lb">Phát sinh</span><span class="navbadge" id="arBadge"></span></button>
+    <button class="navbtn admin-only" data-page="projects"><i class="ic i-building"></i><span class="lb">Công trình</span></button>
+    <button class="navbtn admin-only" data-page="docs" onclick="setTimeout(renderDocs,0)"><i class="ic i-note"></i><span class="lb">Báo giá &amp; Hợp đồng</span></button>
+    <button class="navbtn admin-only" data-page="debt"><i class="ic i-wallet"></i><span class="lb">Công nợ</span></button>
+    <button class="navbtn staff-only" data-page="area"><i class="ic i-ruler"></i><span class="lb">Tính diện tích</span></button>
+    <button class="navbtn admin-only" data-page="partners"><i class="ic i-users"></i><span class="lb">Đối tác</span></button>
+    <button class="navbtn" data-page="settings"><i class="ic i-gear"></i><span class="lb" id="navSettingsLb">Thiết lập</span></button>
+    <button class="navbtn" onclick="logout()"><i class="ic i-logout"></i><span class="lb">Đăng xuất</span></button>
     <div class="sidefoot">
       <div class="who" id="sideName">—</div>
       <div class="role" id="sideRole">—</div>
@@ -119,7 +119,7 @@
           <p>Số liệu tổng hợp công trình theo khoảng thời gian đã chọn</p></div>
         <div class="grow"></div>
         <button class="btn" id="rangeBtn" onclick="openRange()">Khoảng thời gian</button>
-        <button class="btn primary" onclick="reloadAll()">↻ Làm mới</button>
+        <button class="btn primary" onclick="reloadAll()"><i class="ico i-refresh"></i>Làm mới</button>
       </div>
 
       <div class="todos" id="todoBox"></div>
@@ -132,7 +132,7 @@
       </div>
 
       <div class="panel hidden" style="margin-bottom:14px" id="duePanelWrap">
-        <h3>⏰ Hạn giao bản vẽ — trễ và sắp đến hạn</h3>
+        <h3><i class="ico i-alarm"></i>Hạn giao bản vẽ — trễ và sắp đến hạn</h3>
         <ul class="alerts" id="dueList"></ul>
       </div>
 
@@ -191,8 +191,8 @@
         <div><h1 id="wkTitle">Công việc</h1>
           <p>Danh sách công trình theo thư mục Google Drive — nhập diện tích, tình trạng, phát sinh</p></div>
         <div class="grow"></div>
-        <a class="btn" id="wkFolder" target="_blank" rel="noopener">📁 Mở thư mục Drive</a>
-        <button class="btn primary" onclick="syncDrive()">⟳ Đồng bộ Drive</button>
+        <a class="btn" id="wkFolder" target="_blank" rel="noopener"><i class="ico i-folder"></i>Mở thư mục Drive</a>
+        <button class="btn primary" onclick="syncDrive()"><i class="ico i-refresh"></i>Đồng bộ Drive</button>
       </div>
       <div class="toolbar">
         <input type="text" class="grow" id="wkSearch" placeholder="Tìm công trình, đối tác, ghi chú…"
@@ -219,7 +219,7 @@
             <th class="mid" title="Số ngày kể từ khi đối tác gửi: xanh ≤ 3 ngày, vàng 4–7 ngày, đỏ quá 7 ngày; ✓ Xong = đã hoàn thành. Dòng dưới: hạn giao bản vẽ (đỏ = trễ, vàng = còn ≤ 3 ngày)">Đã nhận / Hạn giao</th>
             <th class="num">Diện tích (m²)</th><th class="mid">Tình trạng</th>
             <th class="mid">Phụ trách</th><th class="mid">Phát sinh</th><th>Ghi chú</th>
-            <th class="mid" title="📁 mở trên Google Drive · 💻 mở thư mục trên máy tính này">Thư mục</th></tr></thead>
+            <th class="mid" title="Mở trên Google Drive · Mở thư mục trên máy tính này">Thư mục</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -267,7 +267,7 @@
           <option value="rejected">Từ chối</option>
         </select>
         <button class="btn danger" onclick="arDelete()">Xóa</button>
-        <button class="btn primary" onclick="arReview()">✎ Sửa</button>
+        <button class="btn primary" onclick="arReview()"><i class="ico i-edit"></i>Sửa</button>
       </div>
       <div class="tablewrap">
         <table id="tblArisings" class="mcard">
@@ -286,15 +286,15 @@
         <div><h1 id="tsTitle">Chấm công</h1><p id="tsSub"></p></div>
         <div class="grow"></div>
         <div class="monthnav">
-          <button class="btn" onclick="tsMonth(-1)" title="Tháng trước">◀</button>
+          <button class="btn" onclick="tsMonth(-1)" title="Tháng trước"><i class="ico i-left"></i></button>
           <b id="tsMonthLb"></b>
-          <button class="btn" onclick="tsMonth(1)" title="Tháng sau">▶</button>
+          <button class="btn" onclick="tsMonth(1)" title="Tháng sau"><i class="ico i-right"></i></button>
           <button class="btn sm" onclick="tsMonth(0)">Tháng này</button>
         </div>
       </div>
       <div class="segtabs admin-only" id="tsTabs">
-        <button type="button" data-kind="off" onclick="openSheet('off')">🕘 Chấm công (OFF)</button>
-        <button type="button" data-kind="ot" onclick="openSheet('ot')">🌙 Tăng ca</button>
+        <button type="button" data-kind="off" onclick="openSheet('off')"><i class="ico i-clock"></i>Chấm công (OFF)</button>
+        <button type="button" data-kind="ot" onclick="openSheet('ot')"><i class="ico i-moon"></i>Tăng ca</button>
       </div>
       <div class="toolbar">
         <label id="tsUserLb" style="font-weight:600">Nhân viên:</label>
@@ -317,9 +317,9 @@
         <div><h1>Bảng lương</h1><p>Thực nhận = Lương cơ bản + Tiền tăng ca − Trừ OFF (số buổi × mức / buổi của từng người)</p></div>
         <div class="grow"></div>
         <div class="monthnav">
-          <button class="btn" onclick="prMonth(-1)" title="Tháng trước">◀</button>
+          <button class="btn" onclick="prMonth(-1)" title="Tháng trước"><i class="ico i-left"></i></button>
           <b id="prMonthLb"></b>
-          <button class="btn" onclick="prMonth(1)" title="Tháng sau">▶</button>
+          <button class="btn" onclick="prMonth(1)" title="Tháng sau"><i class="ico i-right"></i></button>
           <button class="btn sm" onclick="prMonth(0)">Tháng này</button>
         </div>
       </div>
@@ -345,8 +345,8 @@
       <div class="toolbar">
         <span id="prStatus"></span>
         <div class="grow"></div>
-        <button class="btn" onclick="prCopy()">📋 Sao chép bảng (dán vào Excel)</button>
-        <button class="btn primary" id="prLockBtn" onclick="prLock()">🔒 Chốt lương tháng</button>
+        <button class="btn" onclick="prCopy()"><i class="ico i-clip"></i>Sao chép bảng (dán vào Excel)</button>
+        <button class="btn primary" id="prLockBtn" onclick="prLock()"><i class="ico i-lock"></i>Chốt lương tháng</button>
       </div>
       <div class="tablewrap">
         <table id="tblPayroll" class="cardable mcard">
@@ -371,7 +371,7 @@
           <p>Bảng tính nhanh diện tích theo từng tầng — không gắn với công trình nào</p></div>
         <div class="grow"></div>
         <button class="btn primary" onclick="areaAdd()">+ Thêm tầng</button>
-        <button class="btn danger solid" onclick="areaReset()">🗑 Xóa hết</button>
+        <button class="btn danger solid" onclick="areaReset()"><i class="ico i-trash"></i>Xóa hết</button>
       </div>
       <div class="panel">
         <div class="tablewrap" style="box-shadow:none;border:0">
@@ -418,7 +418,7 @@
         <div><h1>Công trình</h1><p>Diện tích × Đơn giá × Hệ số = Thành tiền</p></div>
       </div>
       <div class="toolbar">
-        <input type="text" class="grow" id="prSearch" placeholder="Tìm theo tên công trình hoặc đối tác…"
+        <input type="text" class="grow" id="prSearch" placeholder="Tìm công trình, đối tác…"
                oninput="renderProjects()">
         <select id="prPartner" class="pfilter" onchange="renderProjects()" title="Lọc theo đối tác"></select>
         <select id="prFilter" style="width:auto" onchange="renderProjects()">
@@ -426,10 +426,10 @@
           <option value="noprice">Chưa có giá</option>
           <option value="debt">Còn phải thu</option>
         </select>
-        <button class="btn" onclick="dupProject()">⧉ Nhân bản</button>
-        <button class="btn" onclick="exportSheet('projects')">⬇ Xuất Excel</button>
-        <button class="btn" onclick="editProject()">Sửa / Tạm ứng</button>
-        <button class="btn danger" onclick="delProject()">Xóa</button>
+        <button class="btn" onclick="dupProject()"><i class="ico i-copy"></i>Nhân bản</button>
+        <button class="btn" onclick="exportSheet('projects')"><i class="ico i-down"></i>Xuất Excel</button>
+        <button class="btn" onclick="editProject()"><i class="ico i-edit"></i>Sửa / Tạm ứng</button>
+        <button class="btn danger" onclick="delProject()"><i class="ico i-trash"></i>Xóa</button>
         <button class="btn primary" onclick="addProject()">+ Thêm công trình</button>
       </div>
       <div class="tablewrap">
@@ -455,15 +455,15 @@
         <div><h1>Công nợ</h1><p>Công trình chưa thu đủ tiền — có phát sinh chưa thu thì xếp lên đầu</p></div>
       </div>
       <div class="toolbar">
-        <label style="font-weight:600">🔍 Đối tác:</label>
+        <label style="font-weight:600">Đối tác:</label>
         <select id="debtPartner" style="width:auto;min-width:220px" onchange="renderDebt()"></select>
         <div class="grow"></div>
         <label class="chk debt-all"><input type="checkbox" id="debtAll" onchange="debtSelectAll(this.checked)"> Chọn tất cả</label>
         <span class="hint" id="debtSelInfo" style="margin:0"></span>
-        <button class="btn" onclick="debtMsgDlg()">📋 Tin nhắn nhắc nợ</button>
-        <button class="btn success" onclick="debtMarkPaid()">✔ Đã thanh toán hết</button>
-        <button class="btn" onclick="exportSheet('debt')">⬇ Xuất Excel</button>
-        <button class="btn" onclick="payByExportDlg()">💳 Thanh toán theo file đã xuất</button>
+        <button class="btn" onclick="debtMsgDlg()"><i class="ico i-clip"></i>Tin nhắn nhắc nợ</button>
+        <button class="btn success" onclick="debtMarkPaid()"><i class="ico i-check"></i>Đã thanh toán hết</button>
+        <button class="btn" onclick="exportSheet('debt')"><i class="ico i-down"></i>Xuất Excel</button>
+        <button class="btn" onclick="payByExportDlg()"><i class="ico i-card"></i>Thanh toán theo file đã xuất</button>
       </div>
       <div class="cards" id="agingCards"></div>
       <div class="wholist" id="debtAges"></div>
@@ -489,8 +489,8 @@
         <div><h1>Báo giá &amp; Hợp đồng</h1>
           <p>Nhập một lần → báo giá, hợp đồng thiết kế, hợp đồng giám sát. In / lưu PDF / tải Word / chép tin nhắn Zalo</p></div>
         <div class="grow"></div>
-        <button class="btn" onclick="dqList()">📂 Đã lập</button>
-        <button class="btn" onclick="dqCfgDlg()">⚙ Bảng giá gói &amp; thông tin</button>
+        <button class="btn" onclick="dqList()"><i class="ico i-folder"></i>Đã lập</button>
+        <button class="btn" onclick="dqCfgDlg()"><i class="ico i-gear"></i>Bảng giá gói &amp; thông tin</button>
       </div>
       <div class="dqwrap">
         <div class="panel dqform">
@@ -546,21 +546,21 @@
             <label class="fld"><span>Nhà thầu thi công</span><input type="text" id="dq_nhathau"></label>
           </div>
           <label class="fld" data-for="tk gs"><span>Nơi ký hợp đồng</span><input type="text" id="dq_noiky"></label>
-          <button type="button" class="btn sm ghost" onclick="dqNew()">🗑 Xóa thông tin, lập mới</button>
+          <button type="button" class="btn sm ghost" onclick="dqNew()"><i class="ico i-trash"></i>Xóa thông tin, lập mới</button>
         </div>
         <div class="dqright">
           <div class="dqbar">
             <div id="dqState" class="dqstate"></div>
             <div class="grow"></div>
             <button class="btn" onclick="dqNew()">＋ Lập mới</button>
-            <button class="btn success" onclick="dqSave()">💾 Lưu</button>
+            <button class="btn success" onclick="dqSave()"><i class="ico i-save"></i>Lưu</button>
           </div>
           <div class="dqbar">
             <div id="dqTotal" class="dqtotal"></div>
             <div class="grow"></div>
-            <button class="btn primary" onclick="dqPrint()">🖨 In / Lưu PDF</button>
-            <button class="btn" onclick="dqWord()">⬇ Word</button>
-            <button class="btn" onclick="dqZalo()">📋 Chép tin nhắn</button>
+            <button class="btn primary" onclick="dqPrint()"><i class="ico i-print"></i>In / Lưu PDF</button>
+            <button class="btn" onclick="dqWord()"><i class="ico i-down"></i>Word</button>
+            <button class="btn" onclick="dqZalo()"><i class="ico i-clip"></i>Chép tin nhắn</button>
           </div>
           <div class="dqpaperwrap" id="dqPaperWrap"><div class="dqpaper vb" id="dqPaper"><div id="dqDoc"></div></div></div>
           <p class="hint">Chỗ tô vàng = chưa nhập (khi in để trống chấm chấm để điền tay). Trên điện thoại: bấm <b>In / Lưu PDF</b> → chọn “Lưu thành PDF” hoặc chia sẻ thẳng qua Zalo.</p>
@@ -571,43 +571,27 @@
     <section class="page" id="page-settings">
       <div class="phead"><div><h1 id="stTitle">Thiết lập</h1><p id="stSub">Tài khoản, cảnh báo, sao lưu và dữ liệu</p></div></div>
 
-      <button type="button" class="linkrow admin-only" onclick="go('history')"><span>📜 <b>Lịch sử sửa</b> — ai sửa công trình nào, lúc nào, đổi gì</span><span>Xem ›</span></button>
-
-      <div class="panel" style="margin-bottom:16px">
-        <h3>Thư mục trên máy tính này</h3>
-        <p class="hint" style="margin-top:0">Máy có cài <b>Google Drive cho máy tính</b> thì thư mục công trình đã đồng bộ về ổ cứng.
-          Dán đường dẫn của <b>thư mục gốc</b> (thư mục chứa “1. THIẾT KẾ”, “2. THẨM TRA”) trên máy này,
-          cột <b>💻 Máy tính</b> ở trang Công việc sẽ mở đúng thư mục từng công trình.
-          Mỗi máy khai báo riêng, chỉ lưu trên máy đó.</p>
-        <div class="grid2" style="align-items:end">
-          <label class="fld"><span>Đường dẫn thư mục gốc trên máy này</span>
-            <input type="text" id="lc_root" placeholder="VD: G:\My Drive\Cong trinh 2026" spellcheck="false" onchange="saveLocal()"></label>
-          <label class="fld"><span>Khi bấm 💻</span>
-            <select id="lc_mode" onchange="saveLocal()">
-              <option value="copy">Chép đường dẫn (dán vào Explorer)</option>
-              <option value="open">Mở thẳng thư mục (máy đã cài “Mở 1 chạm”)</option>
-            </select></label>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <div id="lc_state" style="flex:1 0 100%;display:flex;gap:8px;flex-wrap:wrap;align-items:center"></div>
-          <button class="btn primary" onclick="saveLocal()">Lưu cho máy này</button>
-          <a class="btn" href="mo-thu-muc/cai_mo_thu_muc.cmd" download>⬇ Tải bộ cài “Mở 1 chạm” (Windows)</a>
-          <button class="btn sm ghost" onclick="localHelp()">Cách lấy đường dẫn?</button>
-        </div>
+      <div class="segtabs admin-only" id="stTabs">
+        <button type="button" class="on" data-k="tk" onclick="stTab('tk')">Tài khoản</button>
+        <button type="button" data-k="nv" onclick="stTab('nv')">Nhân viên</button>
+        <button type="button" data-k="tm" onclick="stTab('tm')">Thư mục</button>
+        <button type="button" data-k="sl" onclick="stTab('sl')">Sao lưu &amp; dữ liệu</button>
       </div>
 
-      <div class="chartrow">
-        <div class="panel">
-          <h3>Tài khoản</h3>
-          <div class="owner-only">
+      <div class="stp on" data-k="tk">
+        <div class="chartrow">
+          <div class="panel">
+            <h3>Thông tin tài khoản</h3>
+            <div class="owner-only">
             <label class="fld"><span>Tên hiển thị</span><input type="text" id="st_name"></label>
             <label class="fld"><span>Chức danh</span><input type="text" id="st_role"></label>
             <label class="fld"><span>Tên đăng nhập</span><input type="text" id="st_user"></label>
             <button class="btn primary" onclick="saveAccount()">Lưu thông tin</button>
           </div>
           <p class="hint not-owner-only" id="st_me" style="margin-top:0"></p>
-          <div class="sect">
-            <h4>Đổi mật khẩu</h4>
+          </div>
+          <div class="panel">
+            <h3>Đổi mật khẩu</h3>
             <label class="fld"><span>Mật khẩu hiện tại</span><input type="password" id="st_p0"></label>
             <div class="grid2">
               <label class="fld"><span>Mật khẩu mới</span><input type="password" id="st_p1"></label>
@@ -615,9 +599,12 @@
             </div>
             <button class="btn" onclick="savePassword()">Đổi mật khẩu</button>
           </div>
+        </div>
+      </div>
 
-          <div class="sect admin-only">
-            <h4>Tài khoản nhân viên</h4>
+      <div class="stp admin-only" data-k="nv">
+        <div class="panel">
+          <h3>Tài khoản nhân viên</h3>
             <p class="hint" style="margin-top:0">Mật khẩu để trống = trùng tên đăng nhập. Nút <b>Sao chép</b> tạo sẵn tin nhắn gửi Zalo. Nhân viên chỉ thấy trang Công việc và Tính diện tích:
               nhập diện tích, tình trạng, ghi chú, đề xuất phát sinh. Không thấy đơn giá, thành tiền, công nợ.</p>
             <div class="tablewrap" style="box-shadow:none;max-height:260px;margin:8px 0">
@@ -633,16 +620,18 @@
               <button class="btn danger" onclick="delUser()">Xóa</button>
             </div>
             <div class="tsshare">
-              <b>👀 Nhân viên được xem chấm công / tăng ca của nhau</b>
+              <b><i class="ico i-eye"></i>Nhân viên được xem chấm công / tăng ca của nhau</b>
               <p class="hint" style="margin:4px 0 8px">Nhân viên vào Chấm công / Tăng ca chọn được tên đồng nghiệp để xem (chỉ xem, không sửa).
                 Tích = đồng nghiệp xem được người này; bỏ tích = ẩn (vd tài khoản quản lý).</p>
               <div id="tsShareBox" class="tsshare-list"></div>
             </div>
-          </div>
         </div>
+      </div>
 
-        <div class="panel admin-only">
-          <h3>Thư mục Google Drive</h3>
+      <div class="stp" data-k="tm">
+        <div class="chartrow">
+          <div class="panel admin-only">
+            <h3>Thư mục Google Drive</h3>
           <p class="hint" style="margin-top:0">Thư mục gốc chứa các thư mục loại việc
             (<b>1. THIẾT KẾ</b>, <b>2. THẨM TRA</b>…), bên trong là thư mục từng công trình,
             đặt tên dạng <b>01. Nhà anh A (Tên đối tác)</b>.</p>
@@ -651,12 +640,12 @@
           <p class="hint" id="st_driveName" style="margin-top:-6px"></p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
             <button class="btn primary" onclick="saveDriveRoot()">Lưu &amp; đồng bộ</button>
-            <button class="btn" onclick="syncDrive()">⟳ Đồng bộ ngay</button>
+            <button class="btn" onclick="syncDrive()"><i class="ico i-refresh"></i>Đồng bộ ngay</button>
             <button class="btn" onclick="toggleAutoSync()" id="st_autosync">Bật tự đồng bộ 15 phút</button>
           </div>
           <p class="hint" id="st_lastSync"></p>
           <div class="renamebox">
-            <b>🌙 Thêm tên đối tác vào thư mục — tự động lúc 23h hằng đêm</b>
+            <b><i class="ico i-moon"></i>Thêm tên đối tác vào thư mục — tự động lúc 23h hằng đêm</b>
             <p class="hint" style="margin:4px 0 8px">Thư mục chưa có tên đối tác, sau khi đã chọn đối tác trong app, sẽ được đổi
               thành <b>07. Nhà anh B (Tên đối tác)</b> lúc 23h (không ai làm trong thư mục). Thư mục đã có (…) thì giữ nguyên.</p>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -665,29 +654,56 @@
             </div>
             <p class="hint" id="st_lastRename" style="margin:6px 0 0"></p>
           </div>
+          </div>
+          <div class="panel">
+        <h3>Thư mục trên máy tính này</h3>
+        <p class="hint" style="margin-top:0">Máy có cài <b>Google Drive cho máy tính</b> thì thư mục công trình đã đồng bộ về ổ cứng.
+          Dán đường dẫn của <b>thư mục gốc</b> (thư mục chứa “1. THIẾT KẾ”, “2. THẨM TRA”) trên máy này,
+          cột <i class="ico i-monitor"></i><b>Máy tính</b> ở trang Công việc sẽ mở đúng thư mục từng công trình.
+          Mỗi máy khai báo riêng, chỉ lưu trên máy đó.</p>
+        <div class="grid2" style="align-items:end">
+          <label class="fld"><span>Đường dẫn thư mục gốc trên máy này</span>
+            <input type="text" id="lc_root" placeholder="VD: G:\My Drive\Cong trinh 2026" spellcheck="false" onchange="saveLocal()"></label>
+          <label class="fld"><span>Khi bấm <i class="ico i-monitor"></i></span>
+            <select id="lc_mode" onchange="saveLocal()">
+              <option value="copy">Chép đường dẫn (dán vào Explorer)</option>
+              <option value="open">Mở thẳng thư mục (máy đã cài “Mở 1 chạm”)</option>
+            </select></label>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <div id="lc_state" style="flex:1 0 100%;display:flex;gap:8px;flex-wrap:wrap;align-items:center"></div>
+          <button class="btn primary" onclick="saveLocal()">Lưu cho máy này</button>
+          <a class="btn" href="mo-thu-muc/cai_mo_thu_muc.cmd" download><i class="ico i-down"></i>Tải bộ cài “Mở 1 chạm” (Windows)</a>
+          <button class="btn sm ghost" onclick="localHelp()">Cách lấy đường dẫn?</button>
+        </div>
+      </div>
+        </div>
+      </div>
 
-          <h3>Tùy chọn</h3>
-          <label class="fld"><span>Tên viết tắt đơn vị (hiện trên file Excel xuất ra)</span>
-            <input type="text" id="st_org"></label>
-          <button class="btn primary" onclick="saveOptions()">Lưu tùy chọn</button>
-
-          <div class="sect">
-            <h4>Sao lưu &amp; dữ liệu</h4>
+      <div class="stp admin-only" data-k="sl">
+        <button type="button" class="linkrow admin-only" onclick="go('history')"><span><i class="ico i-history"></i><b>Lịch sử sửa</b> — ai sửa công trình nào, lúc nào, đổi gì</span><span>Xem ›</span></button>
+        <div class="chartrow">
+          <div class="panel">
+            <h3>Sao lưu</h3>
             <p class="hint" style="margin-top:0">Bản sao lưu là bản chép của bảng tính dữ liệu,
               cất trong thư mục <b>Quan_ly_cong_trinh_Backups</b> trên Google Drive, giữ 12 bản mới nhất.</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-              <button class="btn primary" onclick="doBackup()">⬆ Sao lưu ngay</button>
+              <button class="btn primary" onclick="doBackup()"><i class="ico i-up"></i>Sao lưu ngay</button>
               <button class="btn" onclick="toggleDailyBackup()" id="st_daily">Bật sao lưu hằng ngày</button>
-              <button class="btn warn-btn" onclick="restoreDlg()">♻ Khôi phục từ bản sao lưu</button>
+              <button class="btn warn-btn" onclick="restoreDlg()"><i class="ico i-restore"></i>Khôi phục từ bản sao lưu</button>
             </div>
+            <h3>Tùy chọn</h3>
+            <label class="fld"><span>Tên viết tắt đơn vị (hiện trên file Excel xuất ra)</span>
+            <input type="text" id="st_org"></label>
+          <button class="btn primary" onclick="saveOptions()">Lưu tùy chọn</button>
           </div>
-
-          <div class="sect">
-            <h4>Nạp dữ liệu từ bản desktop</h4>
+          <div class="panel">
+            <h3>Nạp dữ liệu từ bản desktop</h3>
             <p class="hint" style="margin-top:0">Chạy <b>export_for_appsscript.py</b> ở máy để lấy file
               <b>congtrinh_export.json</b>, rồi chọn file đó tại đây.</p>
-            <input type="file" id="st_file" accept=".json" style="margin:8px 0">
-            <label style="display:flex;gap:7px;align-items:center;font-size:13px;margin:6px 0 10px">
+            <div class="filepick"><label class="btn"><input type="file" id="st_file" accept=".json" onchange="stFileName(this)"><i class="ico i-folder"></i>Chọn tệp…</label>
+              <span class="hint" id="st_fileName">Chưa chọn tệp</span></div>
+            <label style="display:flex;gap:7px;align-items:center;margin:6px 0 10px">
               <input type="checkbox" id="st_replace" checked style="width:auto">
               Xóa sạch dữ liệu hiện có rồi nạp mới (bỏ chọn = nối thêm)</label>
             <button class="btn danger" onclick="doImport()">Nạp dữ liệu</button>
@@ -704,17 +720,17 @@
      bảng tầng) — nhờ vậy form công trình ở lớp 1 vẫn còn nguyên nội dung đang gõ. -->
 <div id="dqPrintArea"></div>
 <div class="mask" id="mask"><div class="dlg" id="dlg">
-  <div class="dlghead" title="Cầm kéo để di chuyển"><h2 id="dlgTitle"></h2><button type="button" class="dlgx" onclick="closeDlg()" title="Đóng (Esc)" aria-label="Đóng">✕</button></div>
+  <div class="dlghead" title="Cầm kéo để di chuyển"><h2 id="dlgTitle"></h2><button type="button" class="dlgx" onclick="closeDlg()" title="Đóng (Esc)" aria-label="Đóng"><i class="ico i-x"></i></button></div>
   <div class="body" id="dlgBody"></div>
   <div class="foot" id="dlgFoot"></div>
 </div></div>
 <div class="mask lv2" id="mask2"><div class="dlg" id="dlg2">
-  <div class="dlghead" title="Cầm kéo để di chuyển"><h2 id="dlg2Title"></h2><button type="button" class="dlgx" onclick="closeDlg()" title="Đóng (Esc)" aria-label="Đóng">✕</button></div>
+  <div class="dlghead" title="Cầm kéo để di chuyển"><h2 id="dlg2Title"></h2><button type="button" class="dlgx" onclick="closeDlg()" title="Đóng (Esc)" aria-label="Đóng"><i class="ico i-x"></i></button></div>
   <div class="body" id="dlg2Body"></div>
   <div class="foot" id="dlg2Foot"></div>
 </div></div>
 <div class="mask lv3" id="mask3"><div class="dlg" id="dlg3">
-  <div class="dlghead" title="Cầm kéo để di chuyển"><h2 id="dlg3Title"></h2><button type="button" class="dlgx" onclick="closeDlg()" title="Đóng (Esc)" aria-label="Đóng">✕</button></div>
+  <div class="dlghead" title="Cầm kéo để di chuyển"><h2 id="dlg3Title"></h2><button type="button" class="dlgx" onclick="closeDlg()" title="Đóng (Esc)" aria-label="Đóng"><i class="ico i-x"></i></button></div>
   <div class="body" id="dlg3Body"></div>
   <div class="foot" id="dlg3Foot"></div>
 </div></div>

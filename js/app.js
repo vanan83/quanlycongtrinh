@@ -15,7 +15,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.27-3';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.27-4';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -191,6 +191,16 @@ function busyStart(){
     bar.classList.add('done');
     setTimeout(function(){ if (!BUSY.n){ bar.classList.remove('on', 'done'); bar.style.width = '0'; } }, 600);
   };
+}
+
+/** Đặt chữ cho nút / nhãn, kèm biểu tượng nét ở trước (tên trong styles.css: .i-…). */
+function setLabel(el, icon, text){
+  el.textContent = text;
+  if (icon){
+    var i = document.createElement('i');
+    i.className = 'ico i-' + icon;
+    el.insertBefore(i, el.firstChild);
+  }
 }
 
 function errText(e){
@@ -597,19 +607,19 @@ function barChartSvg(values, w, h){
   for (var g = 1; g <= 3; g++){
     var gy = pad.t + inner * g / 4;
     s += '<line x1="0" y1="' + gy + '" x2="' + w + '" y2="' + gy
-       + '" stroke="#EEF2F7" stroke-width="1"/>';
+       + '" stroke="#E0E7F0" stroke-width="1"/>';
   }
   values.forEach(function(v, i){
     var bh = maxV > 0 ? Math.max(v > 0 ? 2 : 0, inner * v / maxV) : 0;
     var ww = Math.min(36, bw * 0.56), x = pad.l + i * bw + (bw - ww) / 2, y = pad.t + inner - bh;
     s += '<rect x="' + x + '" y="' + y + '" width="' + ww + '" height="' + bh
-       + '" rx="2" fill="#1B7CE5"><title>Tháng ' + (i+1) + ': ' + money(v) + '</title></rect>';
+       + '" rx="2" fill="#1767D8"><title>Tháng ' + (i+1) + ': ' + money(v) + '</title></rect>';
     if (v > 0){
       s += '<text x="' + (x + ww/2) + '" y="' + Math.max(10, y - 3)
-         + '" font-size="11" fill="#6B7A8D" text-anchor="middle">' + shortMoney(v) + '</text>';
+         + '" font-size="12" fill="#5B6B80" text-anchor="middle">' + shortMoney(v) + '</text>';
     }
     s += '<text x="' + (x + ww/2) + '" y="' + (h - 6)
-       + '" font-size="12" fill="#6B7A8D" text-anchor="middle">' + (i+1) + '</text>';
+       + '" font-size="12" fill="#5B6B80" text-anchor="middle">' + (i+1) + '</text>';
   });
   return s + '</svg>';
 }
@@ -628,7 +638,7 @@ function hbars(items, color){
 
 function updateRangeBtn(){
   var b = document.getElementById('rangeBtn');
-  b.textContent = RANGE ? '📅 ' + vn(RANGE[0]) + ' → ' + vn(RANGE[1]) : '📅 Toàn bộ thời gian';
+  setLabel(b, 'cal', RANGE ? vn(RANGE[0]) + ' → ' + vn(RANGE[1]) : 'Toàn bộ thời gian');
 }
 
 function renderMonthlyChart(){
@@ -763,7 +773,7 @@ function renderDashboard(){
   document.getElementById('debtBars').innerHTML = hbars(debts.slice(0, 8).map(function(d){
     return { name: d.name, value: d.remain, act: 'openDebtFor(' + (d.id || 'null') + ')',
              sub: d.count + ' công trình' + (d.ps ? ' · ' + d.ps + ' có phát sinh chưa thu' : '') };
-  }), '#D33F49');
+  }), '#C2303B');
   var top = topPartners(dfrom, dto).filter(function(t){ return t.value > 0; });
   document.getElementById('topPanel').classList.toggle('hidden', !top.length);
   document.getElementById('topBars').innerHTML = hbars(top.slice(0, 8), '#1767D8');
@@ -783,7 +793,7 @@ function renderDashboard(){
         + ' — hạn ' + vn(x.p.deliver_date) + ' ' + deliverChip(x.p) + ' <span class="hint">' + esc(statusOf(x.p.status)) + '</span></li>';
     }).join('') + (dues.length > 12 ? '<li class="more" onclick="openWorkTab(WK_ALL);document.getElementById(\'wkFilter\').value=\'late\';renderWork()">Xem tất cả '
       + dues.length + ' công trình ›</li>' : '')
-    : '<li style="color:#6B7A8D;padding:6px">Không có công trình nào trễ hoặc sắp đến hạn giao. 👍</li>';
+    : '<li style="color:#5B6B80;padding:6px">Không có công trình nào trễ hoặc sắp đến hạn giao.</li>';
 
   document.getElementById('alertList').innerHTML = owe.length ? owe.slice(0, 12).map(function(r){
     return '<li class="' + (r.ps > 0 ? 'ps' : 'lv1') + '" onclick="openProject(' + r.id + ')">'
@@ -792,7 +802,7 @@ function renderDashboard(){
   }).join('') + (owe.length > 12 ? '<li class="more" onclick="go(\'debt\');renderDebt()">Xem tất cả '
       + owe.length + ' công trình còn nợ ›</li>' : '')
     + (unpriced ? '<li>' + noPriceNote(unpriced) + '</li>' : '')
-    : '<li style="color:#6B7A8D;padding:6px">' + (unpriced ? noDebt : 'Tất cả công trình đã thu đủ. 🎉') + '</li>';
+    : '<li style="color:#5B6B80;padding:6px">' + (unpriced ? noDebt : 'Tất cả công trình đã thu đủ.') + '</li>';
 }
 
 function openDebtFor(partnerId){
@@ -1150,7 +1160,7 @@ function prRowHtml(r, i){
       + '<td class="num" data-l="Thành tiền"><b>' + moneyPlain(r._amount) + '</b></td>'
       + '<td class="num" data-l="Đã tạm ứng">' + moneyPlain(r._advanced) + '</td>'
       + '<td class="num" data-l="Còn lại">' + (r._remain > 0
-          ? '<b style="color:#D64545">' + moneyPlain(r._remain) + '</b>' + (chip ? '<br>' + chip : '')
+          ? '<b style="color:#C2303B">' + moneyPlain(r._remain) + '</b>' + (chip ? '<br>' + chip : '')
           : (chip || '<span class="chip green">Đã thu đủ</span>')) + '</td>'
       + noteCell(r.note) + '</tr>';
 }
@@ -1185,7 +1195,7 @@ function delProject(pid){
   confirmDlg('Xóa công trình', 'Xóa công trình <b>' + esc(p.name) + '</b>?<br>'
     + '<span class="hint">Xóa luôn ' + nAdv + ' lần tạm ứng, các phát sinh và bảng tính diện tích của công trình này. '
     + 'Không hoàn tác được.'
-    + (money.length ? '<br><b style="color:var(--red)">⚠️ Công trình này có tiền:</b> ' + money.join(', ')
+    + (money.length ? '<br><b style="color:var(--red)"><i class="ico i-warn"></i>Công trình này có tiền:</b> ' + money.join(', ')
         + ' — xóa thì các số này mất khỏi Công nợ và khoản thu.' : '')
     + (p.drive_id && p.folder_state !== 'missing'
         ? '<br><b>Thư mục Drive của công trình vẫn còn — lần đồng bộ sau sẽ tạo lại công trình (trống). '
@@ -1315,14 +1325,14 @@ function projectDlg(p){
       + '<div class="grid2">'
       + '<label class="fld"><span>Ngày nhận (đối tác gửi)</span>'
       + '<input type="date" id="pj_create" value="' + (p.create_date || '') + '"></label>'
-      + '<label class="fld"><span>⏰ Hạn giao bản vẽ</span>'
+      + '<label class="fld"><span><i class="ico i-alarm"></i>Hạn giao bản vẽ</span>'
       + '<input type="date" id="pj_deliver" value="' + esc(p.deliver_date || '') + '"></label>'
-      + '<label class="fld"><span>👤 Người phụ trách</span>' + assigneeSelect('pj_assignee', p.assignee) + '</label>'
+      + '<label class="fld"><span><i class="ico i-user"></i>Người phụ trách</span>' + assigneeSelect('pj_assignee', p.assignee) + '</label>'
       + doneField('pj', p) + '</div>'
       + (isNew ? '<p class="folderprev" id="pj_folderPrev"></p>'
           : (!p.drive_id && /thi[eế]t k[eế]|th[aẩ]m tra/i.test(catName(p.category || '') + ' ' + (p.category || ''))
              ? '<p class="folderprev">Công trình này chưa có thư mục trên Drive. '
-               + '<button type="button" class="btn sm primary" onclick="pjMakeFolder(' + p.id + ')">📁 Tạo thư mục trên Drive</button></p>'
+               + '<button type="button" class="btn sm primary" onclick="pjMakeFolder(' + p.id + ')"><i class="ico i-folder"></i>Tạo thư mục trên Drive</button></p>'
              : ''))
 
       + '<div class="sect"><h4>Tính tiền</h4>'
@@ -1350,25 +1360,25 @@ function projectDlg(p){
       + '<input type="text" inputmode="decimal" id="pj_arising" oninput="pjRecalc()" value="'
       + (num(p.arising_fee) ? moneyPlain(p.arising_fee) : '') + '"></label>'
       + '</div>'
-      + '<button class="btn sm primary" onclick="pjOpenFloors()" id="pj_floorBtn">⌗ Tính diện tích theo tầng</button>'
-      + '<div class="sumline"><span>Thành tiền:</span> <b id="pj_amount" style="color:#0878E8">0 đ</b>'
+      + '<button class="btn sm primary" onclick="pjOpenFloors()" id="pj_floorBtn"><i class="ico i-layers"></i>Tính diện tích theo tầng</button>'
+      + '<div class="sumline"><span>Thành tiền:</span> <b id="pj_amount" style="color:#1767D8">0 đ</b>'
       + '<span id="pj_formula" class="hint" style="margin:0"></span></div>'
       + '</div>'
 
       + '<div class="sect"><h4>Tạm ứng / thu tiền</h4><div id="pj_advBox"></div>'
       + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'
       + '<button class="btn sm primary" onclick="pjAddAdv()">+ Thêm lần tạm ứng</button>'
-      + '<button class="btn sm success" onclick="pjPayFull()">✔ Thu nốt phần còn lại</button></div>'
-      + '<div class="sumline"><span>Đã tạm ứng:</span> <b id="pj_adv" style="color:#159957">0 đ</b>'
-      + '<span>Còn lại:</span> <b id="pj_remain" style="color:#D64545">0 đ</b></div></div>'
+      + '<button class="btn sm success" onclick="pjPayFull()"><i class="ico i-check"></i>Thu nốt phần còn lại</button></div>'
+      + '<div class="sumline"><span>Đã tạm ứng:</span> <b id="pj_adv" style="color:#0F7A47">0 đ</b>'
+      + '<span>Còn lại:</span> <b id="pj_remain" style="color:#C2303B">0 đ</b></div></div>'
 
       + (p.id ? '<div class="sect"><h4>Phát sinh</h4><div id="ar_box"></div>'
           + '<button class="btn sm primary" style="margin-top:10px" onclick="arisingDlg(PD.id)">± Thêm phát sinh</button></div>'
         : '<p class="hint">Lưu công trình trước, sau đó mở lại để thêm phát sinh.</p>')
 
-      + '<label class="fld" style="margin-top:14px"><span>📋 Yêu cầu của đối tác</span>'
+      + '<label class="fld" style="margin-top:14px"><span><i class="ico i-clip"></i>Yêu cầu của đối tác</span>'
       + '<textarea id="pj_request" rows="3">' + esc(p.request || '') + '</textarea></label>'
-      + '<label class="fld" style="margin-top:14px"><span>📝 Ghi chú phát sinh (báo khách)</span>'
+      + '<label class="fld" style="margin-top:14px"><span><i class="ico i-note"></i>Ghi chú phát sinh (báo khách)</span>'
       + '<textarea id="pj_note">' + esc(p.note) + '</textarea></label>'
       + (p.id ? historyBox(p.id) : ''),
     buttons: [
@@ -1405,9 +1415,9 @@ function pjIsThamTra(){
 /** Dùng chung cho hộp thoại công trình (quản lý) và hộp thoại công việc (nhân viên). */
 function pjRecalc(){
   var fb = document.getElementById('pj_floorBtn');
-  if (fb) fb.textContent = PD.floors.length
-    ? '⌗ Bảng tầng (' + PD.floors.length + ' tầng — ' + dienTichVn(pjFloorTotal()) + ' m²)'
-    : '⌗ Tính diện tích theo tầng';
+  if (fb) fb.innerHTML = PD.floors.length
+    ? '<i class="ico i-layers"></i>Bảng tầng (' + PD.floors.length + ' tầng — ' + dienTichVn(pjFloorTotal()) + ' m²)'
+    : '<i class="ico i-layers"></i>Tính diện tích theo tầng';
   if (!document.getElementById('pj_amount')) return;   // hộp thoại công việc: không có tiền
 
   var tt = pjIsThamTra();
@@ -1474,7 +1484,7 @@ function pjRenderAdv(){
           + '<td class="num"><b>' + money(a.amount) + '</b></td>'
           + '<td>' + esc(a.note) + '</td>'
           + '<td class="mid"><button class="btn ghost sm" onclick="pjEditAdv(' + i + ')">Sửa</button>'
-          + '<button class="btn ghost sm" style="color:#D64545" onclick="pjDelAdv(' + i + ')">✕</button></td></tr>';
+          + '<button class="btn ghost sm" style="color:#C2303B" onclick="pjDelAdv(' + i + ')"><i class="ico i-x"></i></button></td></tr>';
       }).join('')
     + '</tbody></table></div>';
   cardLabels(box.querySelector('table'));
@@ -1538,9 +1548,9 @@ function flExport(work){
   if (!rows.length) return toast('Bảng tầng đang trống.', 'err');
   var ps = document.getElementById('wk_partner') || document.getElementById('pj_partner');   // đối tác đang chọn (có thể chưa lưu)
   call('apiExportFloors', [PD.id, rows, ps ? { partner_id: ps.value || '' } : {}]).then(function(r){
-    document.getElementById('fl_export').innerHTML = '<div class="fl-exp">✅ Đã tạo file <b>' + esc(r.name) + '</b> ('
+    document.getElementById('fl_export').innerHTML = '<div class="fl-exp"><i class="ico i-check"></i>Đã tạo file <b>' + esc(r.name) + '</b> ('
       + r.count + ' tầng) trên Google Drive của bạn. '
-      + '<a class="btn sm" href="' + esc(r.xlsxUrl) + '" target="_blank" rel="noopener">⬇ Tải bản .xlsx</a> '
+      + '<a class="btn sm" href="' + esc(r.xlsxUrl) + '" target="_blank" rel="noopener"><i class="ico i-down"></i>Tải bản .xlsx</a> '
       + '<a class="btn sm primary" href="' + esc(r.url) + '" target="_blank" rel="noopener">Mở trên Google Sheets</a></div>';
   }).catch(fail);
 }
@@ -1560,9 +1570,9 @@ function pjOpenFloors(){
         + '<div class="sumline"><span>Tổng diện tích:</span> <b id="fl_total">0</b> <span>m²</span></div>'
         + '<div id="fl_export"></div>',
     buttons: [
-      { label: '⬇ Xuất Excel gửi khách', act: function(){ flExport(work); } },
+      { icon: 'down', label: 'Xuất Excel gửi khách', act: function(){ flExport(work); } },
       { label: 'Hủy', act: closeDlg },
-      { label: '💾 Lưu & dùng tổng diện tích', cls: 'primary', act: function(){
+      { icon: 'save', label: 'Lưu & dùng tổng diện tích', cls: 'primary', act: function(){
           var list = work.filter(function(f){ return num(f.area) > 0 || String(f.name || '').trim(); });
           var apply = function(){
             PD.floors = list;
@@ -1616,7 +1626,7 @@ function pjOpenFloors(){
             + (num(f.width) ? dienTichVn(f.width) : '') + '" onchange="flEdit(' + i + ',\'width\',this.value)"></td>'
             + '<td><input type="text" inputmode="decimal" style="text-align:right" value="'
             + (num(f.area) ? dienTichVn(f.area) : '') + '" onchange="flEdit(' + i + ',\'area\',this.value)"></td>'
-            + '<td class="mid"><button class="btn ghost sm" style="color:#D64545" onclick="flDel(' + i + ')">✕</button></td></tr>';
+            + '<td class="mid"><button class="btn ghost sm" style="color:#C2303B" onclick="flDel(' + i + ')"><i class="ico i-x"></i></button></td></tr>';
         }).join('')
       + '</tbody></table></div>';
     cardLabels(document.querySelector('#fl_box table'));
@@ -1641,7 +1651,7 @@ function pjFolderPreview(){
   if (!box || !catEl || PD.id) return;
   var cat = catEl.value;
   if (!cat || !(DB.settings || {}).drive_root_id){
-    box.innerHTML = cat ? '⚠️ Chưa liên kết thư mục Google Drive — công trình chỉ lưu trong app.'
+    box.innerHTML = cat ? '<i class="ico i-warn"></i>Chưa liên kết thư mục Google Drive — công trình chỉ lưu trong app.'
                         : 'Không tạo thư mục trên Drive.';
     return;
   }
@@ -1658,7 +1668,7 @@ function pjFolderPreview(){
   var hint = pt ? String(pt.name || '').trim() : '';
   if (/\([^()]+\)\s*$/.test(nm)) hint = '';
   var no = ('0000' + (max + 1)).slice(-pad);
-  box.innerHTML = '📁 Sẽ tạo thư mục: <b>' + esc(catLabel(cat)) + ' › ' + esc(no + '. ' + nm + (hint ? ' (' + hint + ')' : '')) + '</b>';
+  box.innerHTML = '<i class="ico i-folder"></i>Sẽ tạo thư mục: <b>' + esc(catLabel(cat)) + ' › ' + esc(no + '. ' + nm + (hint ? ' (' + hint + ')' : '')) + '</b>';
 }
 
 function pjMakeFolder(id){
@@ -1764,7 +1774,7 @@ function renderDebt(){
       + '<td class="num" data-l="Thành tiền">' + money(r.amount) + '</td>'
       + '<td class="num" data-l="Đã thu">' + money(r.advanced) + '</td>'
       + '<td class="num" data-l="Còn phải thu"><b style="color:#C2303B">' + money(r.remain) + '</b></td></tr>';
-  }).join('') : '<tr><td colspan="7" class="empty">' + (all.length ? 'Không có khoản nợ nào ở nhóm này.' : unpriced ? 'Chưa có khoản nợ nào.' : 'Không còn công nợ nào. 🎉') + '</td></tr>';
+  }).join('') : '<tr><td colspan="7" class="empty">' + (all.length ? 'Không có khoản nợ nào ở nhóm này.' : unpriced ? 'Chưa có khoản nợ nào.' : 'Không còn công nợ nào.') + '</td></tr>';
   markDebtSel();
 }
 
@@ -1806,13 +1816,13 @@ function debtMsgDlg(){
   var c = dqCfg();
   DEBT_MSG = { rows: rows, partner: rows[0].partner, tk: [c.cty.tk || '', c.cty.tk_cty || ''] };
   openDlg({
-    title: '📋 Tin nhắn nhắc nợ — ' + esc(rows[0].partner),
+    title: '<i class="ico i-clip"></i>Tin nhắn nhắc nợ — ' + esc(rows[0].partner),
     body: '<label class="fld"><span>Tài khoản nhận tiền</span><select id="dm_tk" onchange="debtMsgFill()">'
       + '<option value="0">Tài khoản cá nhân</option><option value="1">Tài khoản công ty</option><option value="">Không ghi tài khoản</option></select></label>'
       + '<label class="fld"><span>Nội dung (sửa được trước khi chép)</span><textarea id="dm_text" rows="12"></textarea></label>'
       + (skip ? '<p class="hint">Đã bỏ qua ' + skip + ' công trình chưa hoàn thành. Muốn nhắc cả thì tích chọn công trình trong bảng.</p>' : ''),
     buttons: [{ label: 'Đóng', act: closeDlg },
-      { label: '📋 Chép tin nhắn', cls: 'primary', act: function(){ copyText(document.getElementById('dm_text').value, 'Đã chép — dán vào Zalo để gửi.'); } }],
+      { icon: 'clip', label: 'Chép tin nhắn', cls: 'primary', act: function(){ copyText(document.getElementById('dm_text').value, 'Đã chép — dán vào Zalo để gửi.'); } }],
   });
   debtMsgFill();
 }
@@ -1886,7 +1896,7 @@ var CAT_VI = {
   'tu van': 'Tư vấn', 'xin phep': 'Xin phép', 'hoan cong': 'Hoàn công', 'cai tao': 'Cải tạo',
   'ket cau': 'Kết cấu', 'kien truc': 'Kiến trúc', 'dien nuoc': 'Điện nước', 'noi that': 'Nội thất',
 };
-var CAT_ICON = { 'thiet ke': '✏️', 'tham tra': '🔍', 'giam sat': '👷', 'thi cong': '🧱', 'du toan': '🧮' };
+var CAT_ICON = { 'thiet ke': 'edit', 'tham tra': 'search', 'giam sat': 'helmet', 'thi cong': 'layers', 'du toan': 'calc' };
 
 function viKey(s){
   // Bỏ dấu: tách chữ và dấu (NFD) rồi xóa khối dấu kết hợp U+0300–U+036F
@@ -1913,15 +1923,15 @@ function renderWorkNav(){
   var cats = workCategories();
   var cnt = {}, none = 0;
   DB.projects.forEach(function(p){ if (p.category) cnt[p.category] = (cnt[p.category] || 0) + 1; else none++; });
-  var tabs = cats.map(function(c){ return { cat: c, label: catName(c), n: cnt[c], ic: CAT_ICON[catParts(c).key] || '📁' }; });
-  if (none) tabs.push({ cat: WK_NONE, label: 'Khác', n: none, ic: '🗂️' });
-  tabs.push({ cat: WK_ALL, label: 'Tất cả', n: DB.projects.length, ic: '📋' });
+  var tabs = cats.map(function(c){ return { cat: c, label: catName(c), n: cnt[c], ic: CAT_ICON[catParts(c).key] || 'folder' }; });
+  if (none) tabs.push({ cat: WK_NONE, label: 'Khác', n: none, ic: 'folder' });
+  tabs.push({ cat: WK_ALL, label: 'Tất cả', n: DB.projects.length, ic: 'list' });
   if (!WK_CAT || !tabs.some(function(t){ return t.cat === WK_CAT; })) WK_CAT = tabs[0].cat;
   var onWork = document.getElementById('page-work').classList.contains('on');
   document.getElementById('navWork').innerHTML = tabs.map(function(t){
     return '<button class="navbtn sub' + (onWork && t.cat === WK_CAT ? ' active' : '') + '" data-page="work"'
       + ' data-cat="' + esc(t.cat) + '" onclick="openWorkTab(this.dataset.cat)">'
-      + '<i class="ic">' + t.ic + '</i><span class="lb">' + esc(t.label) + '</span>'
+      + '<i class="ic i-' + t.ic + '"></i><span class="lb">' + esc(t.label) + '</span>'
       + '<span class="navcount">' + t.n + '</span></button>';
   }).join('');
 }
@@ -1974,7 +1984,7 @@ function localPath(p){
 function localBtn(p){
   var tip = localRoot() ? (localMode() === 'open' ? 'Mở thư mục trên máy' : 'Chép đường dẫn thư mục trên máy')
                         : 'Chưa khai báo thư mục trên máy này';
-  return '<button class="btn ghost sm" title="' + tip + '" onclick="event.stopPropagation();openLocal(' + p.id + ')">💻</button>';
+  return '<button class="btn ghost sm" title="' + tip + '" onclick="event.stopPropagation();openLocal(' + p.id + ')"><i class="ico i-monitor"></i></button>';
 }
 
 function openLocal(id){
@@ -2017,8 +2027,8 @@ function renderLocalState(){
   document.getElementById('lc_mode').value = localMode();
   document.getElementById('lc_root').placeholder = 'VD: G:\\My Drive\\' + (name || 'Cong trinh 2026');
   document.getElementById('lc_state').innerHTML = root
-    ? '<span class="chip green">✔ Đã lưu trên máy này</span>'
-    : '<span class="chip amber">⚠️ Máy này chưa lưu đường dẫn</span>'
+    ? '<span class="chip green"><i class="ico i-check"></i>Đã lưu trên máy này</span>'
+    : '<span class="chip amber"><i class="ico i-warn"></i>Máy này chưa lưu đường dẫn</span>'
       + (name ? '<span class="hint">Chọn đúng ổ Google Drive trên máy:</span>'
           + ['G', 'H', 'I'].map(function(d){
               var p = d + ':\\My Drive\\' + name;
@@ -2049,7 +2059,7 @@ function localHelp(){
         + '<li>Quay lại đây dán vào ô <b>Đường dẫn thư mục gốc</b> › <b>Lưu cho máy này</b>.</li></ol>'
         + '<div class="sect"><h4>Mở 1 chạm (Windows)</h4>'
         + '<p style="margin:0">Tải <b>bộ cài “Mở 1 chạm”</b> › chạy file vừa tải (Windows hỏi thì bấm <i>Thêm thông tin › Vẫn chạy</i>) › '
-        + 'chọn “Mở thẳng thư mục” › Lưu. Lần đầu bấm 💻 trình duyệt hỏi cho phép mở ứng dụng: tích '
+        + 'chọn “Mở thẳng thư mục” › Lưu. Lần đầu bấm <i class="ico i-monitor"></i>trình duyệt hỏi cho phép mở ứng dụng: tích '
         + '<i>Luôn cho phép</i> › Mở. Bộ cài không cần quyền quản trị, chỉ mở được thư mục có thật, không chạy file nào.</p></div>',
     buttons: [{ label: 'Đóng', cls: 'primary', act: closeDlg }],
   });
@@ -2095,7 +2105,7 @@ function renderWho(list){
   DB.projects.forEach(function(p){ if (p.assignee) used[String(p.assignee)] = 1; });
   var ids = (DB.people || []).filter(function(p){ return p.active || used[p.id]; }).map(function(p){ return p.id; });
   Object.keys(used).forEach(function(id){ if (ids.indexOf(id) < 0) ids.push(id); });
-  sel.innerHTML = '<option value="">Mọi người phụ trách</option><option value="me">👤 Việc của tôi</option><option value="none">Chưa giao</option>'
+  sel.innerHTML = '<option value="">Mọi người phụ trách</option><option value="me">Việc của tôi</option><option value="none">Chưa giao</option>'
     + ids.map(function(id){ return '<option value="' + esc(id) + '">' + esc(personName(id)) + '</option>'; }).join('');
   sel.value = WK_WHO;
   if (sel.value !== WK_WHO){ WK_WHO = ''; sel.value = ''; }
@@ -2158,7 +2168,7 @@ function renderWork(){
     var lst = lateL.concat(soonL);
     lb.classList.toggle('hidden', !lst.length);
     lb.classList.toggle('soon', !lateL.length);
-    lb.innerHTML = lst.length ? '⏰ <b>' + (lateL.length ? lateL.length + ' công trình trễ hạn giao bản vẽ' : '')
+    lb.innerHTML = lst.length ? '<i class="ico i-alarm"></i><b>' + (lateL.length ? lateL.length + ' công trình trễ hạn giao bản vẽ' : '')
       + (lateL.length && soonL.length ? ', ' : '') + (soonL.length ? soonL.length + ' công trình sắp đến hạn' : '') + '</b> — '
       + lst.slice(0, 4).map(function(r){ return esc(r.name) + ' (' + deliverInfo(r).txt.toLowerCase() + ')'; }).join(', ')
       + (lst.length > 4 ? '…' : '')
@@ -2167,7 +2177,7 @@ function renderWork(){
 
   var wb = document.getElementById('wkWarn');
   wb.classList.toggle('hidden', !miss.length);
-  wb.innerHTML = miss.length ? '⚠️ <b>' + miss.length + ' công trình đã xong nhưng chưa nhập diện tích</b> — '
+  wb.innerHTML = miss.length ? '<i class="ico i-warn"></i><b>' + miss.length + ' công trình đã xong nhưng chưa nhập diện tích</b> — '
     + miss.slice(0, 4).map(function(r){ return esc(r.name); }).join(', ') + (miss.length > 4 ? '…' : '')
     + ' <span class="warnbar-act">' + (flt === 'donenoarea' ? 'Đang lọc ✓' : 'Bấm để lọc ›') + '</span>' : '';
 
@@ -2193,15 +2203,15 @@ function renderWork(){
     html += '<tr class="' + (gone ? 'gone' : '') + '" data-id="' + r.id + '"'
       + ' onclick="pick(\'tblWork\',' + r.id + ',event)" ondblclick="workDlg(' + r.id + ')">'
       + '<td class="stt">' + (r.ord === null || r.ord === undefined ? '' : r.ord) + '</td>'
-      + '<td class="nm"><b>' + esc(r.name) + '</b>' + (r.request ? ' <span title="Yêu cầu của đối tác: ' + esc(r.request) + '">📋</span>' : '') + (r.permit === '1' ? ' <span class="chip blue" title="Có xin phép xây dựng">XPXD</span>' : '')
+      + '<td class="nm"><b>' + esc(r.name) + '</b>' + (r.request ? ' <span title="Yêu cầu của đối tác: ' + esc(r.request) + '"><i class="ico i-clip"></i></span>' : '') + (r.permit === '1' ? ' <span class="chip blue" title="Có xin phép xây dựng">XPXD</span>' : '')
       + (gone ? ' <span class="chip red">thư mục đã xóa</span>'
           + (isAdmin() ? ' <button class="btn sm danger" title="Xóa hẳn công trình này khỏi phần mềm"'
-              + ' onclick="event.stopPropagation();delProject(' + r.id + ')" ondblclick="event.stopPropagation()">🗑 Xóa</button>' : '')
+              + ' onclick="event.stopPropagation();delProject(' + r.id + ')" ondblclick="event.stopPropagation()"><i class="ico i-trash"></i>Xóa</button>' : '')
         : '') + '</td>'
       + '<td class="mid" data-l="Đối tác">' + partner + '</td>'
       + '<td class="mid" data-l="Đã nhận / Hạn">' + recvCell(r) + '</td>'
       + '<td class="num" data-l="Diện tích (m²)">' + (num(r.area) ? '<b>' + dienTichVn(r.area) + '</b>'
-                                          : (doneNoArea(r) ? '<span class="chip red" title="Công trình đã xong — nhập diện tích để tính tiền">⚠️ Xong · chưa nhập</span>'
+                                          : (doneNoArea(r) ? '<span class="chip red" title="Công trình đã xong — nhập diện tích để tính tiền"><i class="ico i-warn"></i>Xong · chưa nhập</span>'
                                                            : '<span class="chip amber">chưa nhập</span>')) + '</td>'
       + '<td class="mid" data-l="Tình trạng">' + st + (r.updated_at ? '<br><span class="hint upd" title="Lần cập nhật gần nhất">' + esc(r.updated_by || '')
           + '<br>' + fmtStamp(r.updated_at) + '</span>' : '') + '</td>'
@@ -2209,7 +2219,7 @@ function renderWork(){
       + '<td class="mid' + (ps ? '' : ' nil') + '" data-l="Phát sinh">' + (ps || '—') + '</td>'
       + noteCell(r.note)
       + '<td class="mid' + (r.drive_id ? '' : ' nil') + '" data-l="Thư mục">' + (r.drive_id ? '<a href="' + folderUrl(r.drive_id) + '" target="_blank" rel="noopener"'
-          + ' onclick="event.stopPropagation()" title="Mở thư mục trên Drive">📁</a> ' + localBtn(r) : '') + '</td></tr>';
+          + ' onclick="event.stopPropagation()" title="Mở thư mục trên Drive"><i class="ico i-folder"></i></a> ' + localBtn(r) : '') + '</td></tr>';
   });
   document.querySelector('#tblWork tbody').innerHTML = html
     || '<tr><td colspan="10" class="empty">' + (DB.projects.length ? 'Không có công trình nào khớp bộ lọc.'
@@ -2258,14 +2268,14 @@ function satDlg(){
   var list = noAreaList();
   if (!list.length) return;
   openDlg({
-    title: '📐 Thứ 7 — kiểm tra diện tích',
+    title: '<i class="ico i-ruler"></i>Thứ 7 — kiểm tra diện tích',
     body: '<p style="margin:0 0 10px">Còn <b>' + list.length + ' công trình chưa nhập diện tích</b>. Bấm vào từng dòng để nhập:</p>'
       + '<div class="satlist">' + list.map(function(r){
           var sub = [r.partner_name || (r.partner_hint ? r.partner_hint + '?' : ''), r.category ? catName(r.category) : '',
                      r.create_date ? 'nhận ' + vn(r.create_date) : ''].filter(String).map(esc).join(' · ');
           return '<button type="button" class="satrow" onclick="satOpen(' + r.id + ')"><span class="satname"><b>' + esc(r.name) + '</b>'
             + '<small>' + sub + '</small></span>'
-            + (doneNoArea(r) ? '<span class="chip red">⚠️ Đã xong</span>' : statusChip(r.status)) + '</button>';
+            + (doneNoArea(r) ? '<span class="chip red"><i class="ico i-warn"></i>Đã xong</span>' : statusChip(r.status)) + '</button>';
         }).join('') + '</div>',
     buttons: [{ label: 'Để sau', act: closeDlg }],
   });
@@ -2295,7 +2305,7 @@ function deliverInfo(r){
 }
 function deliverChip(r){
   var d = deliverInfo(r);
-  return d ? '<span class="chip days ' + d.cls + '" title="Hạn giao bản vẽ: ' + vn(r.deliver_date) + '">⏰ ' + d.txt + '</span>' : '';
+  return d ? '<span class="chip days ' + d.cls + '" title="Hạn giao bản vẽ: ' + vn(r.deliver_date) + '"><i class="ico i-alarm"></i>' + d.txt + '</span>' : '';
 }
 function wkShowLate(){
   var f = document.getElementById('wkFilter');
@@ -2305,7 +2315,7 @@ function wkShowLate(){
 
 /** Ô ngày hoàn thành chỉ hiện khi đã xong; vừa chọn xong thì điền sẵn hôm nay. */
 function doneField(prefix, p){
-  return '<label class="fld' + (isDoneStatus(p.status) ? '' : ' hidden') + '" id="' + prefix + '_doneWrap"><span>✅ Ngày hoàn thành</span>'
+  return '<label class="fld' + (isDoneStatus(p.status) ? '' : ' hidden') + '" id="' + prefix + '_doneWrap"><span><i class="ico i-check"></i>Ngày hoàn thành</span>'
     + '<input type="date" id="' + prefix + '_done" value="' + esc(p.done_date || '') + '"></label>';
 }
 function doneToggle(prefix){
@@ -2324,11 +2334,11 @@ function recvCell(r){
   // đã xong / đã gửi bản vẽ: không đếm ngày nữa, ghi rõ "✓ Xong" để khỏi lẫn với nhãn đang chờ
   var txt = done ? '✓ Xong' : d <= 0 ? 'Hôm nay' : d + ' ngày';
   if (done && r.done_date) return '<span class="chip days gray" title="Nhận ' + vn(r.create_date) + ', hoàn thành ' + vn(r.done_date) + '">✓ Xong</span>'
-    + '<br><span class="hint" style="font-size:11px">' + vn(r.done_date) + '</span>';
+    + '<br><span class="hint" style="font-size:12px">' + vn(r.done_date) + '</span>';
   var dc = deliverChip(r);
   return '<span class="chip days ' + cls + '" title="Nhận hồ sơ ngày ' + vn(r.create_date) + '">' + txt + '</span>'
     + '<br>' + (dc ? '<span style="display:inline-block;margin-top:3px">' + dc + '</span>'
-                   : '<span class="hint" style="font-size:11px">' + vn(r.create_date) + '</span>');
+                   : '<span class="hint" style="font-size:12px">' + vn(r.create_date) + '</span>');
 }
 
 function editWork(){
@@ -2357,7 +2367,7 @@ function workDlg(id){
   var info = [p.category ? catLabel(p.category) : '', partnerName(p.partner_id) || (p.partner_hint ? p.partner_hint + '?' : '')]
     .filter(String).map(esc).join(' · ');
   var buttons = [{ label: 'Hủy', act: closeDlg }];
-  if (isAdmin()) buttons.push({ label: '💰 Đơn giá / tạm ứng', act: function(){ closeDlg(); openProject(p.id); } });
+  if (isAdmin()) buttons.push({ icon: 'wallet', label: 'Đơn giá / tạm ứng', act: function(){ closeDlg(); openProject(p.id); } });
   buttons.push({ label: 'Lưu', cls: 'primary', act: wkSave });
 
   openDlg({
@@ -2365,7 +2375,7 @@ function workDlg(id){
     title: esc(p.name),
     body:
       '<p class="hint" style="margin-top:0">' + info
-      + (p.drive_id ? ' · <a href="' + folderUrl(p.drive_id) + '" target="_blank" rel="noopener">📁 Mở thư mục</a>' : '')
+      + (p.drive_id ? ' · <a href="' + folderUrl(p.drive_id) + '" target="_blank" rel="noopener"><i class="ico i-folder"></i>Mở thư mục</a>' : '')
       + (p.updated_by ? ' · Cập nhật: ' + esc(p.updated_by) + ' ' + fmtStamp(p.updated_at) : '') + '</p>'
       + '<div class="sect form-sect"><h4>Thông tin công trình</h4>'
       + '<div class="grid3 wk-row">'
@@ -2377,22 +2387,22 @@ function workDlg(id){
       + '<button class="btn sm primary" onclick="pjOpenFloors()" id="pj_floorBtn" style="margin:-4px 0 6px"></button></div>'
       + '<label class="fld"><span>Tình trạng</span>' + statusSelect('wk_status', p.status) + '</label>'
       + '</div>'
-      + '<div class="grid3 wk-row"><label class="fld"><span>📥 Ngày nhận hồ sơ</span>'
+      + '<div class="grid3 wk-row"><label class="fld"><span><i class="ico i-inbox"></i>Ngày nhận hồ sơ</span>'
       + '<input type="date" id="wk_recv" value="' + esc(p.create_date || '') + '"'
       + ' title="Mặc định là ngày tạo thư mục. Khách gửi đủ thông tin muộn hơn thì sửa lại."></label>'
-      + '<label class="fld"><span>⏰ Hạn giao bản vẽ ' + deliverChip(p) + '</span>'
+      + '<label class="fld"><span><i class="ico i-alarm"></i>Hạn giao bản vẽ ' + deliverChip(p) + '</span>'
       + '<input type="date" id="wk_deliver" value="' + esc(p.deliver_date || '') + '"></label>'
-      + '<label class="fld"><span>👤 Người phụ trách</span>' + assigneeSelect('wk_assignee', p.assignee) + '</label>'
+      + '<label class="fld"><span><i class="ico i-user"></i>Người phụ trách</span>' + assigneeSelect('wk_assignee', p.assignee) + '</label>'
       + doneField('wk', p) + '</div>'
       + '<p class="hint" style="margin:-6px 0 8px">Ngày nhận hồ sơ mặc định là ngày tạo thư mục — khách gửi đủ thông tin muộn hơn thì sửa lại cho đúng.</p>'
       + (PD.reports ? '</div>' : '<label class="chk chk-box"><input type="checkbox" id="wk_permit"' + (p.permit === '1' ? ' checked' : '') + '>'
       + ' <span><b>Có xin phép xây dựng</b><small>' + (isAdmin()
           ? 'Tự cộng phí xin phép của đối tác vào công nợ' + (partnerPermit(p.partner_id) ? ' (' + money(partnerPermit(p.partner_id)) + ')' : '')
           : 'Tích nếu công trình có làm hồ sơ xin phép xây dựng') + '</small></span></label>'
-      + '<label class="fld" style="margin:4px 0 0"><span>📋 Yêu cầu của đối tác</span>'
+      + '<label class="fld" style="margin:4px 0 0"><span><i class="ico i-clip"></i>Yêu cầu của đối tác</span>'
       + '<textarea id="wk_request" rows="3" placeholder="VD: Móng băng 2 phương; bên trái là nhà 3 tầng; tầng 1 để ô tô…">'
       + esc(p.request || '') + '</textarea></label>'
-      + '<label class="fld" style="margin:4px 0 0"><span>📝 Ghi chú phát sinh (báo khách)</span>'
+      + '<label class="fld" style="margin:4px 0 0"><span><i class="ico i-note"></i>Ghi chú phát sinh (báo khách)</span>'
       + '<textarea id="wk_note" placeholder="VD: Cải tạo (tính 40% diện tích), nâng thêm 2 tầng…">'
       + esc(p.note) + '</textarea></label></div>')
       + (PD.reports ? '<div class="sect rp-sect"><h4>Số báo cáo thẩm tra</h4><div id="rp_box"></div>'
@@ -2423,7 +2433,7 @@ function renderRpBox(){
       return '<div class="rp-row"><div class="rp-no">Lần ' + (i + 1) + '</div>'
         + '<input type="text" placeholder="VD: 442026(A)/BCTT-SBFC" value="' + esc(r.number) + '" oninput="PD.reports[' + i + '].number=this.value">'
         + '<input type="date" value="' + esc(r.report_date || '') + '" oninput="PD.reports[' + i + '].report_date=this.value">'
-        + '<button type="button" class="btn ghost sm" style="color:#D64545" title="Xóa lần ' + (i + 1) + '" onclick="rpDel(' + i + ')">✕</button></div>';
+        + '<button type="button" class="btn ghost sm" style="color:#C2303B" title="Xóa lần ' + (i + 1) + '" onclick="rpDel(' + i + ')"><i class="ico i-x"></i></button></div>';
     }).join('');
   document.getElementById('rp_addBtn').textContent = '+ Thêm lần ' + (PD.reports.length + 1);
 }
@@ -2469,15 +2479,15 @@ function renderArBox(){
   var list = arisingsOf(PD.id), seq = arisingSeq(PD.id).map;
   box.innerHTML = list.length ? list.map(function(a){
     var st = a.status === 'approved'
-      ? (num(a.approved_amount) !== num(a.amount) ? '<span class="chip green" title="Quản lý đã sửa số tính vào công nợ">QL sửa ' + moneyPlain(a.approved_amount) + '</span>' : '')
+      ? (a.approved_amount !== undefined && num(a.approved_amount) !== num(a.amount) ? '<span class="chip green" title="Quản lý đã sửa số tính vào công nợ">QL sửa ' + moneyPlain(a.approved_amount) + '</span>' : '')
       : (a.status === 'rejected' ? '<span class="chip red">Từ chối</span>' : '<span class="chip amber">Chờ duyệt</span>');
     var acts = '';
     if (isAdmin() || a.created_uid === ME.username){
-      acts += '<button class="btn ghost sm" title="Sửa phát sinh này" onclick="arisingDlg(PD.id,' + a.id + ')">✏️</button>';
+      acts += '<button class="btn ghost sm" title="Sửa phát sinh này" onclick="arisingDlg(PD.id,' + a.id + ')"><i class="ico i-edit"></i></button>';
     }
     if (isAdmin() && a.status === 'pending') acts += '<button class="btn ghost sm" onclick="reviewDlg(' + a.id + ',true)">Duyệt…</button>';
     if (isAdmin() || a.created_uid === ME.username){
-      acts += '<button class="btn ghost sm" style="color:#D64545" onclick="wkDelArising(' + a.id + ')">✕</button>';
+      acts += '<button class="btn ghost sm" style="color:#C2303B" onclick="wkDelArising(' + a.id + ')"><i class="ico i-x"></i></button>';
     }
     return '<div class="ar-item"><div class="ar-no">' + (seq[a.id] ? 'Lần ' + seq[a.id] : '—') + '</div>'
       + '<div class="tx"><b>' + esc(a.content) + '</b><small>' + vn(arisingDate(a)) + ' · ' + esc(a.created_by)
@@ -2535,7 +2545,7 @@ function arisingEditDlg(p, a){
   var lan = arisingSeq(p.id).map[a.id];
   openDlg({
     nested: document.getElementById('mask').classList.contains('on'),
-    title: '✏️ Sửa phát sinh' + (lan ? ' lần ' + lan : '') + ' — ' + esc(p.name),
+    title: '<i class="ico i-edit"></i>Sửa phát sinh' + (lan ? ' lần ' + lan : '') + ' — ' + esc(p.name),
     body: '<div class="grid2">'
         + '<label class="fld"><span>Ngày phát sinh</span><input type="date" id="ps_date" value="' + esc(arisingDate(a)) + '"></label>'
         + '<label class="fld"><span>Số tiền (đ)</span><input type="text" inputmode="decimal" id="ps_amt" value="'
@@ -2617,7 +2627,7 @@ function historyOf(pid){
 function historyText(h){
   var parts = String(h.detail || '').split('; ').filter(String).map(function(s){ return '<div>' + esc(s) + '</div>'; });
   if (h.detail_money) parts = parts.concat(String(h.detail_money).split('; ').map(function(s){
-    return '<div class="hs-money">💰 ' + esc(s) + '</div>';
+    return '<div class="hs-money"><i class="ico i-wallet"></i>' + esc(s) + '</div>';
   }));
   return parts.join('') || '<span class="hint">—</span>';
 }
@@ -2669,7 +2679,7 @@ function renderHistory(){
   });
   tb.innerHTML = rows.length ? rows.slice(0, 500).map(function(h){
     return '<tr' + (h.project_id ? ' ondblclick="workDlg(' + h.project_id + ')" onclick="if(isPhone())workDlg(' + h.project_id + ')"' : '') + '>'
-      + '<td class="mid" style="font-size:12.5px">' + fmtStamp(h.at) + '</td>'
+      + '<td class="mid" style="font-size:12px">' + fmtStamp(h.at) + '</td>'
       + '<td class="mid"><b>' + esc(h.user) + '</b></td>'
       + '<td class="nm"><b>' + esc(h.project_name) + '</b></td>'
       + '<td class="mid"><span class="chip ' + hsChip(h.action) + '">' + esc(h.action) + '</span></td>'
@@ -2751,8 +2761,8 @@ function reviewDlg(aid, nested){
   var a = (DB.arisings || []).filter(function(x){ return String(x.id) === String(aid); })[0];
   if (!a) return;
   var buttons = [{ label: 'Hủy', act: closeDlg }];
-  buttons.push({ label: '✕ Từ chối', cls: 'danger', act: function(){ go2('rejected'); } });
-  buttons.push({ label: a.status === 'approved' ? 'Lưu' : '✔ Tính vào công nợ', cls: 'primary', act: function(){ go2('approved'); } });
+  buttons.push({ icon: 'x', label: 'Từ chối', cls: 'danger', act: function(){ go2('rejected'); } });
+  buttons.push({ icon: 'check', label: a.status === 'approved' ? 'Lưu' : 'Tính vào công nợ', cls: 'primary', act: function(){ go2('approved'); } });
   openDlg({
     nested: !!nested,
     title: 'Sửa phát sinh',
@@ -2863,12 +2873,12 @@ function renderSheet(){
   document.getElementById('tsSumTitle').textContent = isAdmin() || others
     ? (off ? 'Số buổi OFF trong tháng' : 'Số buổi tăng ca trong tháng') : 'Tháng này của bạn';
   document.getElementById('tsLegend').innerHTML = off
-    ? '<b class="slot off on mini">✕</b> OFF (nghỉ)'
+    ? '<b class="slot off on mini">×</b> OFF (nghỉ)'
     : TS_SESS[TS.kind].map(function(s){
     return '<b class="slot ' + (off ? 'off' : 'ot') + ' on mini">' + SESS_SHORT[s] + '</b> ' + SESS_LB[s];
   }).join(' &nbsp; ');
   document.getElementById('tsLock').innerHTML = d.locked
-    ? '<span class="chip red">🔒 Đã chốt lương — không sửa được</span>' : '';
+    ? '<span class="chip red"><i class="ico i-lock"></i>Đã chốt lương — không sửa được</span>' : '';
 
   // chọn nhân viên (quản lý; nhân viên thì xem được đồng nghiệp nếu quản lý cho phép)
   var sel = document.getElementById('tsUser');
@@ -2882,11 +2892,11 @@ function renderSheet(){
         + esc(u.name) + (String(u.id) === String(d.myUid) ? ' (bạn)' : '') + (u.active ? '' : ' (đã khóa)') + '</option>';
     }).join('') : '<option value="">— Chưa có tài khoản nhân viên —</option>';
   } else {
-    document.getElementById('tsWho').textContent = '👤 ' + ME.name;
+    setLabel(document.getElementById('tsWho'), 'user', ME.name);
   }
   var tv = document.getElementById('tsView');
   tv.classList.toggle('hidden', !viewOnly);
-  tv.textContent = viewOnly ? '👀 Đang xem — chỉ xem, không sửa được' : '';
+  setLabel(tv, viewOnly ? 'eye' : '', viewOnly ? 'Đang xem — chỉ xem, không sửa được' : '');
 
   // lịch tháng
   var y = Number(TS.month.slice(0, 4)), m = Number(TS.month.slice(5, 7));
@@ -2913,7 +2923,7 @@ function renderSheet(){
             + (off && !on && isRestSlot(wd, s) ? ' restday' : '') + '"'
             + (can ? ' onclick="tsToggle(\'' + iso + '\',\'' + s + '\')"' : ' disabled')
             + ' title="' + SESS_LB[s] + ' ' + vn(iso) + (on ? (off ? ' — nghỉ (OFF)' : ' — tăng ca') : (off ? ' — bấm để chấm OFF' : '')) + '">'
-            + (off ? (on ? '✕ OFF' : SESS_LB[s]) : SESS_SHORT[s]) + '</button>';
+            + (off ? (on ? 'OFF' : SESS_LB[s]) : SESS_SHORT[s]) + '</button>';
         }).join('')
       + '</div></div>';
   }
@@ -3027,10 +3037,10 @@ function renderPayroll(){
   var d = PR.data;
   if (!d) return;
   document.getElementById('prStatus').innerHTML = d.locked
-    ? '<span class="chip red">🔒 Đã chốt ' + esc(fmtStamp(d.lockedAt)) + (d.lockedBy ? ' bởi ' + esc(d.lockedBy) : '') + '</span>'
+    ? '<span class="chip red"><i class="ico i-lock"></i>Đã chốt ' + esc(fmtStamp(d.lockedAt)) + (d.lockedBy ? ' bởi ' + esc(d.lockedBy) : '') + '</span>'
     : '<span class="chip amber">Chưa chốt — số liệu theo chấm công hiện tại</span>';
   var btn = document.getElementById('prLockBtn');
-  btn.textContent = d.locked ? '🔓 Mở chốt' : '🔒 Chốt lương tháng';
+  setLabel(btn, d.locked ? 'unlock' : 'lock', d.locked ? 'Mở chốt' : 'Chốt lương tháng');
   btn.className = 'btn ' + (d.locked ? '' : 'primary');
   var T = { base: 0, otn: 0, ot: 0, offn: 0, off: 0, total: 0, xfer: 0, back: 0, ins: 0, cost: 0 };
   document.querySelector('#tblPayroll tbody').innerHTML = d.rows.length ? d.rows.map(function(r, i){
@@ -3059,7 +3069,7 @@ function renderPayroll(){
       + ' onkeydown="if(event.key===\'Enter\')this.blur()"></td>'
       + '<td class="num cost"><b>' + money(c.cost) + '</b></td>'
       + '<td class="mid" style="white-space:nowrap">'
-      + '<button class="btn sm cpy" onclick="prCopyMsg(' + r.uid + ')" title="Sao chép tin nhắn gửi nhân viên">📋 Copy</button> '
+      + '<button class="btn sm cpy" onclick="prCopyMsg(' + r.uid + ')" title="Sao chép tin nhắn gửi nhân viên"><i class="ico i-clip"></i>Copy</button> '
       + (d.locked ? '' : '<button class="btn sm" onclick="salaryDlg(' + r.uid + ')">Mức lương</button>') + '</td></tr>';
   }).join('') : '<tr><td colspan="15" class="empty">Chưa có tài khoản nhân viên. Tạo ở Thiết lập › Tài khoản nhân viên.</td></tr>';
   document.querySelector('#tblPayroll tfoot').innerHTML = d.rows.length
@@ -3069,7 +3079,7 @@ function renderPayroll(){
       + '<td class="num">' + (T.xfer ? moneyPlain(T.xfer) : '') + '</td>'
       + '<td class="num">' + (T.xfer ? (T.back < 0 ? '−' : '') + moneyPlain(Math.abs(T.back)) : '') + '</td>'
       + '<td class="num">' + (T.ins ? moneyPlain(T.ins) : '') + '</td>'
-      + '<td class="num cost"><b style="font-size:15px">' + money(T.cost) + '</b></td><td></td></tr>' : '';
+      + '<td class="num cost"><b style="font-size:16px">' + money(T.cost) + '</b></td><td></td></tr>' : '';
   cardLabels('tblPayroll');
   prRenderCards(T.cost);
 }
@@ -3164,7 +3174,7 @@ function prRenderRange(rg){
     thuAll += thu; chiAll += x.chi; lk += cl;
     var sg = function(v){ return '<b class="' + (v < 0 ? 'diff-neg' : 'diff-pos') + '">' + (v < 0 ? '−' : '+') + moneyPlain(Math.abs(v)) + '</b>'; };
     return '<tr' + (x.none && !thu ? ' class="m-hide"' : '') + ' style="cursor:pointer" title="Bấm để xem bảng lương tháng này" onclick="PR.month=\'' + x.month + '\';loadPayroll()">'
-      + '<td class="nm"><b>' + monthLabel(x.month) + '</b>' + (x.locked ? ' <span class="chip red">🔒</span>' : '') + '</td>'
+      + '<td class="nm"><b>' + monthLabel(x.month) + '</b>' + (x.locked ? ' <span class="chip red"><i class="ico i-lock"></i></span>' : '') + '</td>'
       + '<td class="num" style="color:#0F7A47">' + (thu ? moneyPlain(thu) : '—') + '</td>'
       + '<td class="num" style="color:#C2303B">' + (x.none ? '<span class="hint" title="Tháng này chưa chấm công / chưa chốt lương trên app">chưa có bảng lương</span>'
                                                    : (x.chi ? moneyPlain(x.chi) : '—')) + '</td>'
@@ -3200,7 +3210,7 @@ function prIncomeDlg(){
   }).join('');
   openDlg({
     wide: true,
-    title: '💰 Thu công trình — ' + esc(monthLabel(PR.month)),
+    title: '<i class="ico i-wallet"></i>Thu công trình — ' + esc(monthLabel(PR.month)),
     body: '<div class="tablewrap"><table class="mcard" id="tblIncome"><thead><tr><th class="stt">#</th><th class="mid">Ngày</th><th>Công trình</th><th>Ghi chú</th>'
         + '<th class="num">Số tiền</th></tr></thead><tbody>'
         + (rows || '<tr><td colspan="5" class="empty">Tháng này chưa thu khoản nào.</td></tr>') + '</tbody>'
@@ -3323,11 +3333,11 @@ function exportSheet(kind){
           + '</b> công trình, lưu trên Google Drive của bạn.</p>'
           + '<p class="hint">Cột <b>Thành tiền</b> và <b>Còn lại</b> là công thức trỏ vào các cột '
           + 'diện tích – đơn giá – hệ số, đối tác mở ra tự kiểm tra được.</p>'
-          + (kind === 'debt' ? '<p class="hint" style="margin-bottom:0">💳 Khi đối tác trả đủ số tiền trong file này: '
+          + (kind === 'debt' ? '<p class="hint" style="margin-bottom:0"><i class="ico i-card"></i>Khi đối tác trả đủ số tiền trong file này: '
             + 'bấm <b>Thanh toán theo file đã xuất</b> ở trang Công nợ — app tự ghi tiền cho từng công trình trong file.</p>' : ''),
       buttons: [
         { label: 'Đóng', act: closeDlg },
-        { label: '⬇ Tải bản .xlsx', act: function(){ window.open(r.xlsxUrl, '_blank'); } },
+        { icon: 'down', label: 'Tải bản .xlsx', act: function(){ window.open(r.xlsxUrl, '_blank'); } },
         { label: 'Mở trên Google Sheets', cls: 'primary',
           act: function(){ window.open(r.url, '_blank'); } },
       ],
@@ -3359,7 +3369,7 @@ function payByExportDlg(){
         + b.items.map(function(x){
             var can = !paid && !x.paid_date && x.pay > 0;
             var tick = paid ? '' : '<td class="pb-ck">' + (x.paid_date
-                ? '<span class="chip green" title="Đã ghi ' + money(x.paid_amt || 0) + '">✔ ' + vn(x.paid_date).slice(0, 5) + '</span>'
+                ? '<span class="chip green" title="Đã ghi ' + money(x.paid_amt || 0) + '"><i class="ico i-check"></i>' + vn(x.paid_date).slice(0, 5) + '</span>'
                 : (can ? '<input type="checkbox" class="pb-it" data-b="' + b.id + '" data-id="' + x.id + '" data-pay="' + x.pay + '" checked onchange="pbSum(' + b.id + ')">'
                        : '<span class="hint">—</span>')) + '</td>';
             var paidBefore = num(x.paid_sum) > 0
@@ -3373,7 +3383,7 @@ function payByExportDlg(){
                     : '') + '</td>')
               + '</tr>';
           }).join('') + '</table></details>'
-        + (paid ? '<p class="pb-done">✔ Đã ghi nhận thanh toán ngày ' + vn(b.paid_date) + ' · ' + esc(b.paid_by) + '</p>'
+        + (paid ? '<p class="pb-done"><i class="ico i-check"></i>Đã ghi nhận thanh toán ngày ' + vn(b.paid_date) + ' · ' + esc(b.paid_by) + '</p>'
           : '<p class="hint" style="margin:6px 0 0">Bỏ tích công trình đối tác <b>chưa trả</b> lần này — các công trình đó vẫn nằm trong file để lần sau ghi tiếp.</p>'
             + '<div class="pb-act"><label>Ngày nhận tiền <input type="date" id="pb_date_' + b.id + '" value="' + TODAY + '"></label>'
             + '<button class="btn ghost sm" style="color:#C2303B" onclick="payByExportDel(' + b.id + ')">Xóa khỏi danh sách</button>'
@@ -3382,9 +3392,9 @@ function payByExportDlg(){
     };
     openDlg({
       wide: true,
-      title: '💳 Thanh toán theo file công nợ đã xuất',
+      title: '<i class="ico i-card"></i>Thanh toán theo file công nợ đã xuất',
       body: (open.length ? open.map(card).join('')
-              : '<p class="hint" style="margin-top:0">Chưa có file nào chờ thanh toán. Chọn đối tác › <b>⬇ Xuất Excel</b> để gửi công nợ — file đó sẽ hiện ở đây.</p>')
+              : '<p class="hint" style="margin-top:0">Chưa có file nào chờ thanh toán. Chọn đối tác › <b><i class="ico i-down"></i>Xuất Excel</b> để gửi công nợ — file đó sẽ hiện ở đây.</p>')
         + (done.length ? '<h4 class="pb-sub">Đã thanh toán gần đây</h4>' + done.map(card).join('') : ''),
       buttons: [{ label: 'Đóng', act: closeDlg }],
     });
@@ -3413,8 +3423,8 @@ function pbSum(id){
   document.getElementById('pb_sum_' + id).textContent = money(sum);
   var btn = document.getElementById('pb_btn_' + id);
   btn.disabled = !ck.length;
-  btn.textContent = ck.length && ck.length === all && !short ? '✔ Đối tác đã trả đủ file này'
-    : '✔ Ghi nhận đã trả ' + ck.length + '/' + all + ' công trình' + (short ? ' (' + short + ' trả thiếu)' : '');
+  setLabel(btn, 'check', ck.length && ck.length === all && !short ? 'Đối tác đã trả đủ file này'
+    : 'Ghi nhận đã trả ' + ck.length + '/' + all + ' công trình' + (short ? ' (' + short + ' trả thiếu)' : ''));
 }
 /** Số tiền trả lần này của một công trình (ô nhập; không vượt quá số còn lại). */
 function pbAmt(ck){
@@ -3454,7 +3464,7 @@ function payByExport(id){
   });
   confirmDlg('Ghi nhận đối tác đã trả',
     'Ghi nhận đã thu <b>' + money(total) + '</b> cho <b>' + ck.length + ' công trình</b>, ngày <b>' + vn(date) + '</b>?<br>'
-    + (short.length ? '<span class="hint">⚠️ <b>' + short.length + ' công trình trả thiếu</b> — phần còn thiếu vẫn giữ trong file để lần sau ghi tiếp.</span><br>' : '')
+    + (short.length ? '<span class="hint"><i class="ico i-warn"></i><b>' + short.length + ' công trình trả thiếu</b> — phần còn thiếu vẫn giữ trong file để lần sau ghi tiếp.</span><br>' : '')
     + (ck.length < all ? '<span class="hint">Còn <b>' + (all - ck.length) + ' công trình</b> chưa trả — vẫn giữ trong file để lần sau ghi tiếp.</span>'
                        : (short.length ? '' : '<span class="hint">Mỗi công trình được thêm một lần tạm ứng đúng bằng số tiền đã nhập.</span>')),
     function(){
@@ -3488,7 +3498,7 @@ function renderArea(){
       + (num(f.width) ? dienTichVn(f.width) : '') + '" onchange="areaEdit(' + i + ',\'width\',this.value)"></td>'
       + '<td><input type="text" inputmode="decimal" style="text-align:right" value="'
       + (num(f.area) ? dienTichVn(f.area) : '') + '" onchange="areaEdit(' + i + ',\'area\',this.value)"></td>'
-      + '<td class="mid"><button class="btn ghost sm" style="color:#D64545" onclick="areaDel(' + i + ')">✕</button></td></tr>';
+      + '<td class="mid"><button class="btn ghost sm" style="color:#C2303B" onclick="areaDel(' + i + ')"><i class="ico i-x"></i></button></td></tr>';
   }).join('');
   cardLabels('tblArea');
   document.getElementById('areaTotal').textContent =
@@ -3520,18 +3530,28 @@ function renderSettings(){
   document.getElementById('st_drive').value = s.drive_root_id
     ? 'https://drive.google.com/drive/folders/' + s.drive_root_id : '';
   document.getElementById('st_driveName').innerHTML = s.drive_root_name
-    ? '📁 Đang dùng thư mục: <b>' + esc(s.drive_root_name) + '</b>' : 'Chưa chọn thư mục.';
+    ? '<i class="ico i-folder"></i>Đang dùng thư mục: <b>' + esc(s.drive_root_name) + '</b>' : 'Chưa chọn thư mục.';
   document.getElementById('st_lastSync').textContent = s.last_sync || '';
   renderRenameBox();
-  document.getElementById('st_autosync').textContent = s.auto_sync === '1'
-    ? '⏸ Tắt tự đồng bộ' : '⏰ Bật tự đồng bộ 15 phút';
+  document.getElementById('st_autosync').innerHTML = s.auto_sync === '1'
+    ? '<i class="ico i-pause"></i>Tắt tự đồng bộ' : '<i class="ico i-alarm"></i>Bật tự đồng bộ 15 phút';
   document.getElementById('st_name').value = s.user_display_name || '';
   document.getElementById('st_role').value = s.user_role || '';
   document.getElementById('st_user').value = s.auth_username || '';
   document.getElementById('st_org').value = s.export_org || '';
   var dl = document.getElementById('st_dataLink'); if (dl) dl.href = DB.dataUrl || '#';
-  document.getElementById('st_daily').textContent =
-    s.daily_backup === '1' ? '⏸ Tắt sao lưu hằng ngày' : '⏰ Bật sao lưu hằng ngày';
+  document.getElementById('st_daily').innerHTML =
+    s.daily_backup === '1' ? '<i class="ico i-pause"></i>Tắt sao lưu hằng ngày' : '<i class="ico i-alarm"></i>Bật sao lưu hằng ngày';
+}
+
+/** Trang Thiết lập chia thẻ (chỉ quản trị): tk = Tài khoản, nv = Nhân viên, tm = Thư mục, sl = Sao lưu & dữ liệu. */
+function stTab(k){
+  document.querySelectorAll('#stTabs button').forEach(function(b){ b.classList.toggle('on', b.dataset.k === k); });
+  document.querySelectorAll('#page-settings .stp').forEach(function(p){ p.classList.toggle('on', p.dataset.k === k); });
+}
+
+function stFileName(inp){
+  document.getElementById('st_fileName').textContent = inp.files[0] ? inp.files[0].name : 'Chưa chọn tệp';
 }
 
 function saveAccount(){
@@ -3574,7 +3594,7 @@ function restoreDlg(){
   toast('Đang mở thư mục sao lưu…');
   call('apiListBackups', []).then(function(list){
     openDlg({
-      title: '♻ Khôi phục từ bản sao lưu',
+      title: '<i class="ico i-restore"></i>Khôi phục từ bản sao lưu',
       body: '<p class="hint" style="margin-top:0">Chọn bản muốn lấy lại. Trước khi khôi phục, app <b>tự sao lưu dữ liệu hiện tại</b> '
           + '(bản ghi "trước khi khôi phục") — lỡ chọn nhầm thì khôi phục lại bản đó. Mật khẩu và thiết lập giữ nguyên.</p>'
           + (list.length ? '<div class="rs-list">' + list.map(function(b, i){
@@ -3584,7 +3604,7 @@ function restoreDlg(){
                 + '<small>' + esc(b.name) + '</small></div>'
                 + '<button class="btn sm warn-btn" onclick="restoreDo(\'' + b.id + '\',\'' + esc(b.when) + '\')">Khôi phục bản này</button></div>';
             }).join('') + '</div>'
-            : '<p class="hint">Chưa có bản sao lưu nào. Bấm <b>⬆ Sao lưu ngay</b> hoặc bật sao lưu hằng ngày.</p>'),
+            : '<p class="hint">Chưa có bản sao lưu nào. Bấm <b><i class="ico i-up"></i>Sao lưu ngay</b> hoặc bật sao lưu hằng ngày.</p>'),
       buttons: [{ label: 'Đóng', act: closeDlg }],
     });
   }).catch(fail);
@@ -3735,7 +3755,7 @@ function renderUsers(){
                                                : '<span class="chip green">Hoạt động</span>')
       + (u.test === '1' ? ' <span class="chip amber" title="Tài khoản thử nghiệm — không hiện ở Bảng lương">Test</span>' : '') + '</td>'
       + '<td class="mid full" style="white-space:nowrap" onclick="event.stopPropagation()">'
-      + '<button class="btn sm" onclick="copyUser(' + u.id + ')">📋 Sao chép</button> '
+      + '<button class="btn sm" onclick="copyUser(' + u.id + ')"><i class="ico i-clip"></i>Sao chép</button> '
       + '<button class="btn sm" onclick="resetUser(' + u.id + ')">Đặt lại MK</button></td></tr>';
   }).join('') : '<tr><td colspan="5" class="empty">Chưa có tài khoản nhân viên nào.</td></tr>';
   cardLabels('tblUsers');
@@ -3845,7 +3865,7 @@ function showCreated(id, defPw){
         + '<textarea rows="5" readonly style="width:100%">' + esc(msg) + '</textarea>',
     buttons: [
       { label: 'Đóng', act: closeDlg },
-      { label: '📋 Sao chép', cls: 'primary', act: function(){
+      { icon: 'clip', label: 'Sao chép', cls: 'primary', act: function(){
           closeDlg(); copyText(msg, 'Đã sao chép, dán vào Zalo để gửi.'); } },
     ],
   });
@@ -3863,7 +3883,7 @@ function resetUser(id){
           body: '<p style="margin-top:0">Mật khẩu của <b>' + esc(u.username) + '</b> giờ là <b>' + esc(u.username) + '</b>.</p>',
           buttons: [
             { label: 'Đóng', act: closeDlg },
-            { label: '📋 Sao chép tin nhắn', cls: 'primary', act: function(){
+            { icon: 'clip', label: 'Sao chép tin nhắn', cls: 'primary', act: function(){
                 closeDlg(); copyText(loginMessage(u), 'Đã sao chép, dán vào Zalo để gửi.'); } },
           ],
         });
@@ -3899,7 +3919,7 @@ function doImport(){
     }).join(', ');
     confirmDlg('Nạp dữ liệu',
       'Nạp <b>' + n + '</b>.<br>'
-      + (replace ? '<b style="color:#D64545">Toàn bộ dữ liệu hiện có sẽ bị xóa trước khi nạp.</b>'
+      + (replace ? '<b style="color:#C2303B">Toàn bộ dữ liệu hiện có sẽ bị xóa trước khi nạp.</b>'
                  : 'Dữ liệu mới được nối thêm vào dữ liệu hiện có.'),
       function(){
         toast('Đang nạp…');
@@ -3972,7 +3992,7 @@ function openDlg(cfg){
   cfg.buttons.forEach(function(b){
     var el = document.createElement('button');
     el.className = 'btn ' + (b.cls || '');
-    el.textContent = b.label;
+    setLabel(el, b.icon, b.label);
     el.onclick = b.act;
     foot.appendChild(el);
   });
