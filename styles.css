@@ -1318,3 +1318,26 @@ label.chk.debt-all{margin:0}
   border-bottom:1px solid #9CC3F7;box-shadow:inset 4px 0 0 #1767D8;padding:11px 14px 11px 16px}
 .dlg .sect{border-color:#CBD6E4}
 .dlg .hs-count{background:#FFFFFF}
+/* Cùng kiểu cho tiêu đề khối trên mọi trang (Tổng quan, Chấm công, Thiết lập, Báo giá…) và dòng nhóm trong bảng */
+.panel > h3:first-child,.panel > h3:not(:first-child),.panel .sect > h4{background:#D6E5FB;color:#0C3C73;font-weight:700;
+  border-bottom:1px solid #9CC3F7;box-shadow:inset 4px 0 0 #1767D8}
+.panel > h3:first-child,.panel > h3:not(:first-child){font-size:16px;padding:11px 20px}
+.panel > h3:not(:first-child){margin:22px -20px 14px;border-top:1px solid #9CC3F7}
+.panel > h3 .ico{color:#1767D8}
+.panel{border-color:#CBD6E4}
+.dqform .dqh{background:#D6E5FB;box-shadow:inset 4px 0 0 #1767D8;border-radius:6px;padding:8px 12px 8px 14px;font-size:14px;font-weight:700;margin:16px 0 10px}
+tbody tr.grp,tbody tr.grp:hover{background:#EAF2FE !important}
+tbody tr.grp td{font-size:14px;box-shadow:inset 4px 0 0 #1767D8;border-bottom-color:#9CC3F7}
+@media (max-width:900px){
+  .panel > h3:first-child,.panel > h3:not(:first-child){font-size:14px;padding:11px 14px 11px 16px}
+  .panel > h3:not(:first-child){margin-left:-14px;margin-right:-14px}
+  .cardable tbody tr.grp{border-left:4px solid #1767D8}
+}
+.dqcfg h4,.dlg h4.pb-sub{background:#D6E5FB;box-shadow:inset 4px 0 0 #1767D8;border-radius:6px;padding:9px 12px 9px 15px;margin:18px 0 12px;
+  font-size:14px;font-weight:700;color:#0C3C73;text-transform:none;letter-spacing:0}
+/* Chữ phụ đủ đậm để đọc */
+.segtabs button{color:#2E4567}
+.tsday .slot.restday:not(.on),.slot-rest{color:#5B6B80}
+input::placeholder,textarea::placeholder,.dvn-txt.empty{color:#76859A}
+.btn{vertical-align:middle}
+#tblCf tfoot td{padding:11px 12px;background:#EDF2F8;border-top:1px solid #CBD6E4;color:#0C3C73}
