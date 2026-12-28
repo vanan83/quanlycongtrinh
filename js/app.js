@@ -17,7 +17,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.28-1';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.28-2';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -367,6 +367,7 @@ function renderAll(){
   renderWork();
   renderArea();
   renderSettings();
+  uiAccount();
   if (!isAdmin()) return;
   updateRangeBtn();
   renderDashboard();
@@ -650,6 +651,7 @@ function hbars(items, color){
 function updateRangeBtn(){
   var b = document.getElementById('rangeBtn');
   setLabel(b, 'cal', RANGE ? vn(RANGE[0]) + ' → ' + vn(RANGE[1]) : 'Toàn bộ thời gian');
+  uiMarkRange();
 }
 
 function renderMonthlyChart(){
@@ -817,6 +819,7 @@ function renderDashboard(){
       + owe.length + ' công trình còn nợ ›</li>' : '')
     + (unpriced ? '<li>' + noPriceNote(unpriced) + '</li>' : '')
     : '<li style="color:#5B6B80;padding:6px">' + (unpriced ? noDebt : 'Tất cả công trình đã thu đủ.') + '</li>';
+  uiDashboard();
 }
 
 function openDebtFor(partnerId){
@@ -1149,6 +1152,7 @@ function renderProjects(){
     : '<tr><td colspan="11" class="empty">' + (DB.projects.length ? 'Không có công trình nào khớp bộ lọc.'
         : 'Chưa có công trình nào. Bấm “+ Thêm công trình”.') + '</td></tr>';
   if (SEL.tblProjects) pick('tblProjects', SEL.tblProjects);
+  uiLegend('tblProjects');
 }
 
 /** Ghi chú trong bảng: tối đa 2 dòng, rê chuột xem đủ. */
@@ -1160,7 +1164,7 @@ function noteCell(t){
 function prRowHtml(r, i){
     var cls = r._remain > 0 ? 'warn' : '';
     var chip = noPrice(r) ? noPriceChip(r) : '';
-    return '<tr class="' + cls + '" data-id="' + r.id + '"'
+    return '<tr class="' + cls + '" data-id="' + r.id + '"' + uiToneAttr(r)
       + ' onclick="pick(\'tblProjects\',' + r.id + ',event)"'
       + ' ondblclick="openProject(' + r.id + ')">'
       + '<td class="stt">' + (r.ord === null || r.ord === undefined || r.ord === '' ? i + 1 : r.ord) + '</td>'
@@ -2215,7 +2219,7 @@ function renderWork(){
     if (r._pending) ps += '<span class="chip amber">' + r._pending + ' chờ duyệt</span> ';
     if (r._ok) ps += isAdmin() ? '<span class="chip green">+' + moneyPlain(approvedArising(r.id)) + '</span>'
                                : '<span class="chip green">' + r._ok + ' phát sinh</span>';
-    html += '<tr class="' + (gone ? 'gone' : '') + '" data-id="' + r.id + '"'
+    html += '<tr class="' + (gone ? 'gone' : '') + '" data-id="' + r.id + '"' + uiToneAttr(r)
       + ' onclick="pick(\'tblWork\',' + r.id + ',event)" ondblclick="workDlg(' + r.id + ')">'
       + '<td class="stt">' + (r.ord === null || r.ord === undefined ? '' : r.ord) + '</td>'
       + '<td class="nm"><b>' + esc(r.name) + '</b>' + (r.request ? ' <span title="Yêu cầu của đối tác: ' + esc(r.request) + '"><i class="ico i-clip"></i></span>' : '') + (r.permit === '1' ? ' <span class="chip blue" title="Có xin phép xây dựng">XPXD</span>' : '')
@@ -2241,6 +2245,7 @@ function renderWork(){
        : 'Chưa có công trình. ' + (isAdmin() ? 'Vào Thiết lập → Thư mục Google Drive để liên kết thư mục.'
                                              : 'Bấm “Đồng bộ Drive” để lấy danh sách.')) + '</td></tr>';
   if (SEL.tblWork) pick('tblWork', SEL.tblWork);
+  uiWork();
 }
 
 /** Số ngày từ lúc đối tác gửi (ngày tạo thư mục công trình / ngày nhận) đến hôm nay. */
