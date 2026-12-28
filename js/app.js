@@ -7,6 +7,8 @@
 
 var DB = { partners: [], projects: [], advances: [], floors: [], settings: {} };
 var TODAY = '';
+var CLOCK_OFF = 0;                // giờ máy chủ trừ giờ máy tính (ms), đo lại mỗi lần tải dữ liệu
+var DAY_LOADED = '';              // ngày Việt Nam lúc tải dữ liệu gần nhất
 var RANGE = null;                 // [dfrom, dto] hoặc null = toàn bộ
 var SEL = {};                     // id đang chọn của từng bảng
 var DEBT_SEL = [];                // công nợ cho chọn nhiều dòng
@@ -15,7 +17,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.27-9';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.28-1';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -335,6 +337,8 @@ function reloadAll(){
     DB = d;
     ME = d.me;
     TODAY = d.today;
+    CLOCK_OFF = d.now ? d.now - Date.now() : 0;   // máy chủ bản cũ chưa gửi giờ: tạm theo đồng hồ máy
+    DAY_LOADED = vnDay();
     ARISING_OK = {};
     (d.arisings || []).forEach(function(a){
       if (a.status !== 'approved') return;
@@ -2253,7 +2257,10 @@ function doneNoArea(r){ return isDoneStatus(r.status) && !(num(r.area) > 0); }
 /* ---------- Sáng thứ 7: mở phần mềm là tự hiện danh sách công trình chưa nhập diện tích */
 var SAT_SHOWN = '';    // ngày đã hiện (mỗi lần mở phần mềm hiện một lần)
 var SAT_BACK = null;   // công trình mở từ danh sách nhắc -> lưu xong quay lại danh sách
-function satMorning(d){ return d.getDay() === 6 && d.getHours() < 12; }
+/** Bây giờ theo giờ Việt Nam lấy từ máy chủ — đọc bằng các hàm getUTC… để không dính múi giờ của máy. */
+function vnNow(){ return new Date(Date.now() + CLOCK_OFF + 7 * 3600000); }
+function vnDay(){ return vnNow().toISOString().slice(0, 10); }
+function satMorning(d){ return d.getUTCDay() === 6 && d.getUTCHours() < 12; }
 function noAreaList(){
   return workRows().filter(function(r){ return !(num(r.area) > 0) && r.folder_state !== 'missing'; })
     .sort(function(a, b){   // đã xong mà chưa nhập lên đầu, rồi tới hồ sơ nhận lâu nhất
@@ -2263,7 +2270,7 @@ function noAreaList(){
 }
 /** again = phần mềm đang mở sẵn từ trước, vừa quay lại cửa sổ -> tải số liệu mới rồi mới nhắc. */
 function satCheck(again){
-  var now = new Date(), key = now.toDateString();
+  var now = vnNow(), key = vnDay();
   if (!satMorning(now) || SAT_SHOWN === key || !ME) return;
   if (document.querySelector('.mask.on')) return;          // đang mở cửa sổ nhập: không chen ngang
   SAT_SHOWN = key;
@@ -2272,8 +2279,27 @@ function satCheck(again){
     if (!document.querySelector('.mask.on')) satDlg(); else SAT_SHOWN = '';
   }).catch(function(){ SAT_SHOWN = ''; });                 // mất mạng: lần sau nhắc lại
 }
+/** Phần mềm mở qua đêm: sang ngày mới thì tải lại để "Hôm nay" đúng. Đang nhập dở thì đợi lượt sau. Trả về true nếu đã tải lại. */
+function dayCheck(){
+  var a = document.activeElement;
+  if (document.hidden || !ME || !document.getElementById('app').classList.contains('ready') || vnDay() === DAY_LOADED
+      || BUSY.n > 0 || document.querySelector('.mask.on') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))
+    return Promise.resolve(false);
+  var m0 = TODAY.slice(0, 7);
+  if (RANGE && RANGE.join() === defaultRange().join()) RANGE = null;   // đang xem "năm nay" thì sang năm mới theo luôn
+  return reloadAll().then(function(){
+    var m1 = TODAY.slice(0, 7), on = function(p){ return document.getElementById('page-' + p).classList.contains('on'); };
+    if (TS.month === m0) TS.month = m1;                    // đang xem tháng này thì sang tháng mới theo luôn
+    if (PR.month === m0) PR.month = m1;
+    if (on('sheet')) loadSheet();
+    if (on('payroll')) loadPayroll();
+    return true;
+  }).catch(function(){ if (!RANGE) RANGE = defaultRange(); return false; });   // mất mạng: phút sau thử lại
+}
+setInterval(dayCheck, 60000);
 document.addEventListener('visibilitychange', function(){
-  if (!document.hidden && document.getElementById('app').classList.contains('ready')) satCheck(true);
+  if (document.hidden || !document.getElementById('app').classList.contains('ready')) return;
+  dayCheck().then(function(done){ satCheck(!done); });
 });
 function satDlg(){
   var list = noAreaList();
