@@ -17,7 +17,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.28-3';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.28-4';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -650,6 +650,26 @@ function hbars(items, color){
 function updateRangeBtn(){
   var b = document.getElementById('rangeBtn');
   setLabel(b, 'cal', RANGE ? vn(RANGE[0]) + ' → ' + vn(RANGE[1]) : 'Toàn bộ thời gian');
+  document.getElementById('rangeQuick').innerHTML = QUICK_RANGES.map(function(ten, i){
+    return '<button type="button" aria-pressed="' + (String(quickRange(i)) === String(RANGE)) + '" onclick="setQuickRange(' + i + ')">' + ten + '</button>';
+  }).join('');
+}
+
+/** Hàng nút chọn nhanh khoảng thời gian (tính theo ngày máy chủ TODAY). */
+var QUICK_RANGES = ['Tất cả', 'Tháng này', 'Tháng trước', 'Quý này', 'Quý trước', 'Năm nay', 'Năm trước'];
+function quickRange(i){
+  if (!i) return null;
+  var span = i <= 2 ? 1 : i <= 4 ? 3 : 12;   // số tháng của khoảng
+  var month = Number(TODAY.slice(0, 4)) * 12 + Number(TODAY.slice(5, 7)) - 1;   // đếm tháng liên tục qua các năm
+  var first = month - month % span - (i % 2 ? 0 : span);
+  var start = function(m){ return Math.floor(m / 12) + '-' + ('0' + (m % 12 + 1)).slice(-2) + '-01'; };
+  return [start(first), lastDayOfMonth(start(first + span - 1))];
+}
+function setQuickRange(i){
+  RANGE = quickRange(i);
+  updateRangeBtn();
+  renderDashboard();
+  document.querySelectorAll('#rangeQuick button')[i].focus();
 }
 
 function renderMonthlyChart(){

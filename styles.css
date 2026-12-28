@@ -1416,3 +1416,10 @@ table.gdtb th,table.gdtb td{border:1px solid #E0E7F0;padding:7px 10px;text-align
   .mth{cursor:default} .mtk button{height:44px}
   body:has(#mtBox.on) #toast{top:calc(64px + env(safe-area-inset-top)) !important;bottom:auto !important;pointer-events:none}   /* đừng che phím */
 }
+
+/* Tổng quan: nút chọn nhanh khoảng thời gian */
+.rquick{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.rquick button{border:1px solid #CBD6E4;background:#FFFFFF;border-radius:999px;padding:5px 13px;font:500 13px var(--font);color:#2E4057;cursor:pointer}
+.rquick button:hover{border-color:#9CC3F7;background:#F4F6FA}
+.rquick button[aria-pressed=true]{background:#1767D8;border-color:#1767D8;color:#FFFFFF;font-weight:600}
+.rquick button:focus-visible{outline:2px solid #9CC3F7;outline-offset:2px}
