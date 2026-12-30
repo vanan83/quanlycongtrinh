@@ -17,7 +17,7 @@ var AREA_ROWS = [];               // bảng tính diện tích dùng riêng
 var TOKEN = '';                   // mã phiên đăng nhập — gửi kèm mọi lệnh gọi server
 var ME = null;                    // { username, name, title, role: 'admin'|'staff', owner }
 var ARISING_OK = {};              // { project_id: tổng phát sinh đã duyệt }
-var VERSION = '2026.12.28-4';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
+var VERSION = '2026.12.30-2';     // đặt trùng CACHE trong sw.js và APP_VER trong Code.gs
 var SERVER_ON = typeof APP_URL === 'string' && /^https:\/\/script\.google\.com\/.+\/exec$/.test(APP_URL)
                 && APP_URL.indexOf('DAN_MA') < 0;
 // Ghi nhớ đăng nhập 60 ngày trên máy này (token do máy chủ ký, hết hạn tự đăng nhập lại).
@@ -74,6 +74,22 @@ function docTien(s){
   var neg = /^[-−]/.test(s);
   s = s.replace(/[.,]\d{1,2}(?=\D*$)/, '').replace(/[^\d]/g, '');
   return s ? (neg ? -1 : 1) * Number(s) : 0;
+}
+
+/** Tiền gõ nhanh ở trang Thu - Chi: 500k, 500000, 500.000, 1tr5, 1,5 triệu… Không hiểu hoặc dưới 1.000 đ thì trả 0. */
+function docTienK(s){
+  s = String(s === null || s === undefined ? '' : s).normalize('NFC').toLowerCase().replace(/\s/g, '')
+    .replace(/(vnđ|vnd|đồng|đ)$/, '').replace(/(nghìn|nghin|ngàn|ngan)$/, 'k').replace(/triệu|trieu/, 'tr');
+  var so = function(t){   // '1.500' là 1500; '1,5' là 1.5
+    return /^\d{1,3}([.,]\d{3})+$/.test(t) ? Number(t.replace(/[.,]/g, '')) : Number(t.replace(',', '.'));
+  };
+  var v = 0, m;
+  if (/^\d+$/.test(s) || /^\d{1,3}([.,]\d{3})+$/.test(s)) v = so(s);
+  else if ((m = s.match(/^(\d+(?:[.,]\d+)*)k$/))) v = so(m[1]) * 1e3;
+  else if ((m = s.match(/^(\d+(?:[.,]\d+)?)tr$/))) v = Number(m[1].replace(',', '.')) * 1e6;
+  else if ((m = s.match(/^(\d+)tr(?:(\d{1,3})|(\d{3})k)$/))) v = m[1] * 1e6 + Number(((m[2] || m[3]) + '00').slice(0, 3)) * 1e3;
+  v = Math.round(v);
+  return v >= 1000 && v <= 1e10 ? v : 0;
 }
 
 /** Diện tích: dấu phẩy thập phân, KHÔNG chấm hàng nghìn (1320,5) — để số hiện ra gõ lại vẫn đúng. */
@@ -367,6 +383,8 @@ function renderAll(){
   renderWork();
   renderArea();
   renderSettings();
+  renderCashbook();
+  renderTodos();
   if (!isAdmin()) return;
   updateRangeBtn();
   renderDashboard();
@@ -396,6 +414,8 @@ function go(page){
   toggleSide(false);
   if (page === 'dashboard') renderMonthlyChart();
   if (page === 'guide') guideGo(GD_NOW);
+  if (page === 'cashbook') cashSync(false);
+  if (page === 'todos') todoSync(false);
 }
 
 /** Tên trang ở thanh trên của điện thoại. */
@@ -2743,6 +2763,273 @@ function renderHistory(){
       + '<td class="hs-cell full">' + historyText(h) + '</td></tr>';
   }).join('') : '<tr><td colspan="5" class="empty">Không có lần sửa nào trong khoảng này.</td></tr>';
   cardLabels('tblHistory');
+}
+
+/* ==================================================== TRANG GHI CHÚ (mọi tài khoản) */
+
+var TD_TAB = 'chung', TD_SHOW = true;   // ngăn đang xem; có mở phần Đã hoàn thành không
+var TD_WAIT = 0;                        // số lệnh đang gửi: chỉ nhận sổ mới khi đã gửi hết, tránh dấu tick nhảy lùi
+
+function todoOwn(t){ return String(t.created_uid).toLowerCase() === String(ME.username).toLowerCase(); }
+
+/** Hạn dạng dễ đọc: quá hạn đỏ, hôm nay vàng, còn lại xám. */
+function todoDue(iso){
+  if (!iso) return '';
+  var n = Math.round((new Date(iso + 'T00:00:00Z') - new Date(vnDay() + 'T00:00:00Z')) / 864e5), a = -n;
+  var s = !n ? 'Hôm nay' : n === 1 ? 'Ngày mai' : n > 1 ? vn(iso) : a === 1 ? 'Hôm qua'
+        : a < 7 ? a + ' ngày trước' : a < 60 ? Math.floor(a / 7) + ' tuần trước' : Math.floor(a / 30) + ' tháng trước';
+  return '<span class="chip ' + (n < 0 ? 'red' : n ? 'gray' : 'amber') + '" title="Hạn ' + vn(iso) + '"><i class="ico i-clock"></i>' + s + '</span>';
+}
+
+function renderTodos(){
+  var old = !DB.todos, all = DB.todos || [];
+  ['tdNew', 'tdDue', 'tdBtn'].forEach(function(k){ document.getElementById(k).disabled = old; });
+  document.querySelectorAll('#tdTabs button').forEach(function(b){
+    var on = b.dataset.k === TD_TAB, n = all.filter(function(t){ return t.scope === b.dataset.k && !t.done_at; }).length;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on);
+    b.textContent = (b.dataset.k === 'chung' ? 'Việc chung' : 'Của tôi') + (n ? ' (' + n + ')' : '');
+  });
+  var n = all.filter(function(t){ return !t.done_at; }).length;
+  document.getElementById('tdBadge').textContent = n || '';
+
+  var rows = all.filter(function(t){ return t.scope === TD_TAB; });
+  var open = rows.filter(function(t){ return !t.done_at; }).sort(function(a, b){      // có hạn lên trước, gần nhất trên đầu
+    return String(a.due || '9999').localeCompare(String(b.due || '9999')) || num(b.id) - num(a.id);
+  });
+  var done = rows.filter(function(t){ return t.done_at; }).sort(function(a, b){
+    return String(b.done_at).localeCompare(String(a.done_at)) || num(b.id) - num(a.id);
+  });
+  var item = function(t){
+    var id = Number(t.id), can = isAdmin() || todoOwn(t), chung = t.scope === 'chung';
+    var info = t.done_at ? 'Xong ' + fmtStamp(t.done_at) + (chung ? ' · ' + esc(t.done_by) : '') : chung ? esc(t.created_by) : '';
+    return '<li class="' + (t.done_at ? 'done' : '') + '">'
+      + '<button type="button" class="td-tick" role="checkbox" aria-checked="' + !!t.done_at + '" aria-label="' + esc(t.content) + '"'
+      + ' title="' + (t.done_at ? 'Bỏ đánh dấu xong' : 'Đánh dấu đã xong') + '" onclick="todoTick(' + id + ')">' + (t.done_at ? '<i class="ico i-check"></i>' : '<span></span>') + '</button>'
+      + '<div class="td-tx"><span>' + esc(t.content) + '</span><small>' + (t.done_at ? '' : todoDue(t.due)) + info + '</small></div>'
+      + (can ? '<button type="button" class="btn ghost sm" title="Sửa" aria-label="Sửa" onclick="todoDlg(' + id + ')"><i class="ico i-edit"></i></button>' : '')
+      + '</li>';
+  };
+  document.getElementById('tdOpen').innerHTML = open.length ? open.map(item).join('')
+    : '<li class="td-none">' + (old ? 'Máy chủ chưa cập nhật chức năng Ghi chú.' : done.length ? 'Đã xong hết việc.' : 'Chưa có việc nào. Gõ vào ô trên rồi bấm Enter.') + '</li>';
+  var more = document.getElementById('tdMore');
+  more.classList.toggle('hidden', !done.length);
+  more.setAttribute('aria-expanded', TD_SHOW);
+  setLabel(more, 'right', 'Đã hoàn thành (' + done.length + ')');
+  document.getElementById('tdDone').innerHTML = TD_SHOW ? done.map(item).join('') : '';
+  document.getElementById('tdHint').textContent = TD_TAB === 'chung'
+    ? 'Cả nhóm đều thấy, ai làm xong người đó tick. Người tạo và quản lý sửa, xóa được.'
+    : 'Chỉ hiện trong tài khoản của bạn.';
+}
+
+/** Gửi lệnh rồi nhận danh sách mới. Lỗi thì tải lại để màn hình đúng với máy chủ. */
+function todoCall(fn, args){
+  TD_WAIT++;
+  return call(fn, args).then(function(d){
+    if (!--TD_WAIT){ DB.todos = d; renderTodos(); }
+  }, function(e){
+    TD_WAIT--;
+    fail(e);
+    if (!isAuthErr(e)) todoSync(false);
+    throw e;
+  });
+}
+
+function todoSync(say){
+  if (!DB.todos) return say ? reloadAll().catch(fail) : undefined;
+  call('apiTodos').then(function(d){
+    if (!TD_WAIT){ DB.todos = d; renderTodos(); }
+    if (say) toast('Đã cập nhật ghi chú.', 'ok');
+  }).catch(function(e){ if (say) fail(e); });
+}
+
+function todoAdd(){
+  var box = document.getElementById('tdNew'), due = document.getElementById('tdDue'), btn = document.getElementById('tdBtn');
+  var s = box.value.trim();
+  if (!s){ box.focus(); return false; }
+  if (btn.disabled) return false;       // đang gửi: bấm Enter hai lần không thành hai việc
+  btn.disabled = true;
+  todoCall('apiSaveTodo', [{ content: s, due: due.value, scope: TD_TAB }]).then(function(){
+    if (box.value.trim() === s){ box.value = ''; due.value = ''; }
+    btn.disabled = false;
+    box.focus();
+  }, function(){ btn.disabled = false; });
+  return false;
+}
+
+/** Tick là đổi ngay trên màn hình, không bắt chờ máy chủ. */
+function todoTick(id){
+  var t = DB.todos.filter(function(x){ return String(x.id) === String(id); })[0];
+  if (!t) return;
+  var done = !t.done_at;
+  t.done_at = done ? vnNow().toISOString().slice(0, 16).replace('T', ' ') : '';
+  t.done_by = done ? ME.name : '';
+  renderTodos();
+  todoCall('apiTickTodo', [id, done]).catch(function(){});
+}
+
+function todoDlg(id){
+  var t = DB.todos.filter(function(x){ return String(x.id) === String(id); })[0];
+  if (!t) return;
+  openDlg({
+    title: 'Sửa việc',
+    body: '<label class="fld"><span>Việc cần làm *</span><textarea id="td_text" maxlength="500">' + esc(t.content) + '</textarea></label>'
+        + '<label class="fld"><span>Hạn (không bắt buộc)</span><input type="date" id="td_due" value="' + esc(t.due) + '"></label>',
+    buttons: [
+      { icon: 'trash', label: 'Xóa', cls: 'danger', act: function(){
+          confirmDlg('Xóa việc', 'Xóa hẳn “' + esc(t.content) + '”?', function(){
+            todoCall('apiDeleteTodo', [id]).then(function(){ closeDlg(); closeDlg(); toast('Đã xóa.', 'ok'); }, function(){});
+          }, 'danger', true);
+        } },
+      { label: 'Hủy', act: closeDlg },
+      { label: 'Lưu', cls: 'primary', act: function(){
+          var s = document.getElementById('td_text').value.trim();
+          if (!s) return toast('Hãy ghi việc cần làm.', 'err');
+          todoCall('apiSaveTodo', [{ id: id, content: s, due: document.getElementById('td_due').value }])
+            .then(function(){ closeDlg(); toast('Đã lưu.', 'ok'); }, function(){});
+        } },
+    ],
+  });
+}
+
+/* ==================================================== TRANG THU - CHI (mọi tài khoản) */
+
+var CB_MONTH = null;      // 'yyyy-mm' đang xem, '' = tất cả; null = chưa chọn (tháng này)
+
+function cashSum(rows, kind){
+  return rows.reduce(function(t, c){ return t + (c.kind === kind ? num(c.amount) : 0); }, 0);
+}
+function cashMine(c){ return isAdmin() || String(c.created_uid).toLowerCase() === String(ME.username).toLowerCase(); }
+function signMoney(v){ return (v < 0 ? '−' : '') + money(Math.abs(v)); }
+
+function renderCashbook(){
+  var tb = document.querySelector('#tblCash tbody'), all = DB.cashbook, old = !all;
+  document.querySelectorAll('.cash-add').forEach(function(b){ b.disabled = old; });
+  all = all || [];
+  var cur = vnDay().slice(0, 7);
+  if (CB_MONTH === null) CB_MONTH = cur;
+  var months = [cur, CB_MONTH].concat(all.map(function(c){ return String(c.date).slice(0, 7); }))
+    .filter(function(m, i, a){ return m && a.indexOf(m) === i; }).sort().reverse();
+  var name = function(m){ return m ? 'Tháng ' + m.slice(5) + '/' + m.slice(0, 4) : 'Tất cả thời gian'; };
+  var sel = document.getElementById('cbMonth');
+  sel.innerHTML = months.map(function(m){ return '<option value="' + m + '">' + (m === cur ? 'Tháng này' : name(m)) + '</option>'; }).join('')
+    + '<option value="">Tất cả</option>';
+  sel.value = CB_MONTH;
+
+  // Thẻ số liệu: quỹ hiện còn tính trên TOÀN BỘ sổ, không theo tháng đang xem
+  var left = cashSum(all, 'thu') - cashSum(all, 'chi');
+  var rows = all.filter(function(c){ return !CB_MONTH || String(c.date).slice(0, 7) === CB_MONTH; });
+  var before = CB_MONTH ? all.filter(function(c){ return String(c.date).slice(0, 7) < CB_MONTH; }) : [];
+  var card = function(cls, t, v, s){
+    return '<div class="' + cls + '"><div class="t">' + t + '</div><div class="v">' + v + '</div><div class="s">' + s + '</div></div>';
+  };
+  var thu = cashSum(rows, 'thu'), chi = cashSum(rows, 'chi');
+  document.getElementById('cashCards').innerHTML =
+      card(cardTone(left < 0 ? 'red' : 'green', left) + ' cash-left', 'Quỹ hiện còn', signMoney(left),
+           '<b>' + (left > 0 ? 'Đang dương' : left < 0 ? 'Đang âm: đã chi quá số thu' : 'Bằng 0') + '</b>')
+    + card(cardTone('', thu), 'Tổng thu', money(thu), name(CB_MONTH))
+    + card(cardTone('', chi), 'Tổng chi', money(chi), name(CB_MONTH))
+    + (before.length ? card('card zero', 'Tồn đầu tháng', signMoney(cashSum(before, 'thu') - cashSum(before, 'chi')), 'Từ các tháng trước') : '');
+
+  var kind = document.getElementById('cbKind').value;
+  var q = document.getElementById('cbSearch').value.trim().toLowerCase();
+  rows = rows.filter(function(c){
+    return (!kind || c.kind === kind) && (!q || (c.content + ' ' + c.created_by).toLowerCase().indexOf(q) >= 0);
+  }).sort(function(a, b){ return String(b.date).localeCompare(String(a.date)) || num(b.id) - num(a.id); });
+  tb.innerHTML = rows.length ? rows.map(function(c, i){
+    var mine = cashMine(c), id = Number(c.id), v = moneyPlain(c.amount);
+    return '<tr' + (mine ? ' ondblclick="cashDlg(null,' + id + ')" onclick="if(isPhone()&&!event.target.closest(\'button\'))cashDlg(null,' + id + ')"' : '') + '>'
+      + '<td class="stt">' + (i + 1) + '</td><td class="mid">' + vn(c.date) + '</td>'
+      + '<td class="nm">' + esc(c.content || 'Nhận tiền') + '</td>'
+      + '<td class="num cash-in">' + (c.kind === 'thu' ? v : '') + '</td>'
+      + '<td class="num cash-out">' + (c.kind === 'chi' ? v : '') + '</td>'
+      + '<td class="mid">' + esc(c.created_by) + (c.updated_by && c.updated_by !== c.created_by ? '<br><span class="hint">' + esc(c.updated_by) + ' đã sửa</span>' : '') + '</td>'
+      + '<td class="mid cash-act">' + (mine ? '<button class="btn ghost sm" title="Sửa" aria-label="Sửa" onclick="cashDlg(null,' + id + ')"><i class="ico i-edit"></i></button>'
+          + '<button class="btn ghost sm" title="Xóa" aria-label="Xóa" onclick="cashDelete(' + id + ')"><i class="ico i-trash"></i></button>' : '') + '</td></tr>';
+  }).join('') : '<tr><td colspan="7" class="empty">' + (old ? 'Máy chủ chưa cập nhật chức năng Thu - Chi.'
+      : q || kind ? 'Không có khoản nào khớp.' : 'Chưa có khoản nào. Bấm “Nhập thu” khi nhận tiền, “Nhập chi” khi chi tiền.') + '</td></tr>';
+  cardLabels('tblCash');
+  document.getElementById('cbHint').textContent = isAdmin() ? 'Bấm đúp vào một dòng (điện thoại: chạm một lần) để sửa.'
+    : 'Bạn sửa, xóa được các khoản do mình nhập.';
+}
+
+/** Lấy khoản người khác vừa nhập. Mở trang thì làm ngầm, bấm Làm mới thì báo. */
+function cashSync(say){
+  if (!DB.cashbook) return say ? reloadAll().catch(fail) : undefined;
+  call('apiCashbook').then(function(d){
+    DB.cashbook = d;
+    renderCashbook();
+    if (say) toast('Đã cập nhật sổ thu chi.', 'ok');
+  }).catch(function(e){ if (say) fail(e); });
+}
+
+function cashDlg(kind, id){
+  var c = id ? DB.cashbook.filter(function(x){ return String(x.id) === String(id); })[0] : null;
+  if (id && !c) return;
+  kind = c ? c.kind : kind;
+  openDlg({
+    title: c ? 'Sửa khoản ' + kind : 'Nhập thu - chi',
+    body: '<div class="segtabs cash-kind"><button type="button" data-k="thu" onclick="cashKind(\'thu\')">Thu (nhận tiền)</button>'
+        + '<button type="button" data-k="chi" onclick="cashKind(\'chi\')">Chi</button></div>'
+        + '<label class="fld"><span>Số tiền *</span><input type="text" id="cb_amt" autocomplete="off" autocapitalize="none" placeholder="VD: 500k hoặc 500000"'
+        + ' oninput="cashRead()" value="' + (c ? moneyPlain(c.amount) : '') + '"></label>'
+        + '<p class="hint cash-read" id="cb_read" aria-live="polite"></p>'
+        + '<label class="fld"><span id="cb_lb"></span><input type="text" id="cb_text" maxlength="300" autocomplete="off" value="' + esc(c ? c.content : '') + '"></label>'
+        + '<label class="fld"><span>Ngày</span><input type="date" id="cb_date" value="' + esc(c ? c.date : vnDay()) + '"></label>',
+    buttons: [{ label: 'Hủy', act: closeDlg }, { label: 'Lưu', cls: 'primary', act: save }],
+  });
+  cashKind(kind);
+  cashRead();
+  ['cb_amt', 'cb_text'].forEach(function(k){
+    document.getElementById(k).onkeydown = function(e){ if (e.key === 'Enter' && !e.isComposing){ e.preventDefault(); save(); } };
+  });
+  setTimeout(function(){ document.getElementById('cb_amt').focus(); }, 60);
+
+  var saving = false;     // Enter hai lần không được ghi thành hai khoản
+  function save(){
+    if (saving) return;
+    var rec = { id: c ? c.id : '', kind: document.querySelector('.cash-kind .on').dataset.k, amount: docTienK(document.getElementById('cb_amt').value),
+                content: document.getElementById('cb_text').value.trim(), date: document.getElementById('cb_date').value || vnDay() };
+    if (!rec.amount){ document.getElementById('cb_amt').focus(); return toast('Chưa hiểu số tiền. Ví dụ: 500k, 500000, 1tr5.', 'err'); }
+    if (rec.kind === 'chi' && !rec.content){ document.getElementById('cb_text').focus(); return toast('Hãy ghi nội dung chi.', 'err'); }
+    saving = true;
+    call('apiSaveCash', [rec]).then(function(d){
+      DB.cashbook = d;
+      if (CB_MONTH) CB_MONTH = rec.date.slice(0, 7);   // để thấy ngay khoản vừa nhập
+      closeDlg();
+      renderCashbook();
+      toast('Đã lưu khoản ' + rec.kind + ' ' + money(rec.amount) + '.', 'ok');
+    }).catch(function(e){ saving = false; fail(e); });
+  }
+}
+
+function cashKind(k){
+  document.querySelectorAll('.cash-kind button').forEach(function(b){
+    b.classList.toggle('on', b.dataset.k === k);
+    b.setAttribute('aria-pressed', b.dataset.k === k);
+  });
+  document.getElementById('cb_lb').textContent = k === 'chi' ? 'Nội dung chi *' : 'Nội dung thu (không bắt buộc)';
+  document.getElementById('cb_text').placeholder = k === 'chi' ? 'VD: Mua nước, in bản vẽ…' : 'VD: Anh An đưa quỹ';
+}
+
+/** Hiện ngay số tiền máy hiểu được để người nhập soát lại. */
+function cashRead(){
+  var s = document.getElementById('cb_amt').value.trim(), v = docTienK(s), el = document.getElementById('cb_read');
+  el.classList.toggle('bad', !!s && !v);
+  el.textContent = v ? '= ' + money(v) : !s ? 'Gõ 500k, 500000 hoặc 1tr5 đều được.'
+    : /^[1-9]\d{0,2}$/.test(s) ? s + ' đ là quá nhỏ. Ý bạn là ' + s + 'k?' : 'Chưa hiểu số tiền. Ví dụ: 500k, 500000, 1tr5.';
+}
+
+function cashDelete(id){
+  var c = DB.cashbook.filter(function(x){ return String(x.id) === String(id); })[0];
+  if (!c) return;
+  confirmDlg('Xóa khoản ' + c.kind, 'Xóa khoản ' + c.kind + ' <b>' + money(c.amount) + '</b> ngày ' + vn(c.date)
+    + (c.content ? ' (' + esc(c.content) + ')' : '') + '?', function(){
+    call('apiDeleteCash', [id]).then(function(d){
+      DB.cashbook = d;
+      closeDlg(); renderCashbook(); toast('Đã xóa.', 'ok');
+    }).catch(fail);
+  });
 }
 
 /* ==================================================== TRANG PHÁT SINH (quản lý) */

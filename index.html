@@ -91,10 +91,12 @@
     <button class="navbtn active admin-only" data-page="dashboard"><i class="ic i-grid"></i><span class="lb">Tổng quan</span></button>
     <div class="navsec">Công việc</div>
     <div id="navWork" class="navgroup"></div>
+    <button class="navbtn" data-page="todos"><i class="ic i-check"></i><span class="lb">Ghi chú</span><span class="navcount" id="tdBadge"></span></button>
     <div class="navsec">Nhân sự</div>
     <button class="navbtn" data-page="sheet" data-kind="off" onclick="openSheet('off')"><i class="ic i-clock"></i><span class="lb" id="navSheetLb">Chấm công</span></button>
     <button class="navbtn staff-only" data-page="sheet" data-kind="ot" onclick="openSheet('ot')"><i class="ic i-moon"></i><span class="lb">Tăng ca</span></button>
     <button class="navbtn admin-only" data-page="payroll" data-kind="pay" onclick="openPayroll()"><i class="ic i-cash"></i><span class="lb">Bảng lương</span></button>
+    <button class="navbtn" data-page="cashbook"><i class="ic i-card"></i><span class="lb">Thu - Chi</span></button>
     <div class="navsec admin-only">Quản lý</div>
     <button class="navbtn admin-only" data-page="arisings"><i class="ic i-receipt"></i><span class="lb">Phát sinh</span><span class="navbadge" id="arBadge"></span></button>
     <button class="navbtn admin-only" data-page="projects"><i class="ic i-building"></i><span class="lb">Công trình</span></button>
@@ -280,6 +282,59 @@
       </div>
       <p class="hint" id="arSum"></p>
       <p class="hint">Bấm đúp (điện thoại: chạm một lần) để sửa số tiền hoặc từ chối khoản nhập sai.</p>
+    </section>
+
+    <!-- ------------------------------------------------------- GHI CHÚ (mọi tài khoản) -->
+    <section class="page" id="page-todos">
+      <div class="phead">
+        <div><h1>Ghi chú</h1><p>Liệt kê việc cần làm, xong thì bấm vào vòng tròn</p></div>
+        <div class="grow"></div>
+        <button class="btn" onclick="todoSync(true)"><i class="ico i-refresh"></i>Làm mới</button>
+      </div>
+      <div class="td-box">
+        <div class="segtabs" id="tdTabs">
+          <button type="button" data-k="chung" onclick="TD_TAB='chung';renderTodos()">Việc chung</button>
+          <button type="button" data-k="rieng" onclick="TD_TAB='rieng';renderTodos()">Của tôi</button>
+        </div>
+        <form class="td-add" onsubmit="return todoAdd()">
+          <input type="text" id="tdNew" maxlength="500" autocomplete="off" aria-label="Việc cần làm" placeholder="Thêm việc cần làm…">
+          <input type="date" id="tdDue" aria-label="Hạn (không bắt buộc)" title="Hạn (không bắt buộc)">
+          <button class="btn primary" type="submit" id="tdBtn">Thêm</button>
+        </form>
+        <ul class="td-list" id="tdOpen"></ul>
+        <button type="button" class="td-more" id="tdMore" onclick="TD_SHOW=!TD_SHOW;renderTodos()"></button>
+        <ul class="td-list" id="tdDone"></ul>
+      </div>
+      <p class="hint" id="tdHint"></p>
+    </section>
+
+    <!-- ------------------------------------------------------- THU - CHI (mọi tài khoản) -->
+    <section class="page" id="page-cashbook">
+      <div class="phead">
+        <div><h1>Thu - Chi</h1><p>Quỹ chung của nhóm: ai nhận tiền thì nhập thu, ai chi thì nhập chi</p></div>
+        <div class="grow"></div>
+        <button class="btn" onclick="cashSync(true)"><i class="ico i-refresh"></i>Làm mới</button>
+        <button class="btn cash-add" onclick="cashDlg('thu')">+ Nhập thu</button>
+        <button class="btn primary cash-add" onclick="cashDlg('chi')">− Nhập chi</button>
+      </div>
+      <div class="cards cash-cards" id="cashCards"></div>
+      <div class="toolbar">
+        <input type="text" class="grow" id="cbSearch" placeholder="Tìm nội dung, người nhập…" oninput="renderCashbook()">
+        <select id="cbMonth" style="width:auto" onchange="CB_MONTH=this.value;renderCashbook()" title="Khoảng thời gian"></select>
+        <select id="cbKind" style="width:auto" onchange="renderCashbook()" title="Loại">
+          <option value="">Thu và chi</option>
+          <option value="thu">Chỉ thu</option>
+          <option value="chi">Chỉ chi</option>
+        </select>
+      </div>
+      <div class="tablewrap">
+        <table id="tblCash" class="mcard">
+          <thead><tr><th class="stt">STT</th><th class="mid">Ngày</th><th>Nội dung</th><th class="num">Thu (đ)</th>
+            <th class="num">Chi (đ)</th><th class="mid">Người nhập</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="hint" id="cbHint"></p>
     </section>
 
     <!-- ------------------------------------------------------- CHẤM CÔNG / TĂNG CA (dùng chung) -->
